@@ -14,22 +14,7 @@ export const constants = {
 export const files = {
   name: '/',
   type: 'folder',
-  children: [
-    {
-      name: 'Chest',
-      type: 'folder',
-      children: []
-    },
-    {
-      name: 'Back',
-      type: 'folder',
-      children: [
-        { name: 'Pull Day', type: 'file', data: [] },
-        { name: 'Lat Focus', type: 'file', data: [] },
-      ]
-    },
-    { name: 'Cardio', type: 'file', data: [] }
-  ]
+  children: []
 };
 
 /* ===============================
@@ -131,3 +116,4 @@ export function loadAll() {
     return false;
   }
 }
+
