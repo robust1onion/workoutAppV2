@@ -1,0 +1,227 @@
+/* ======================================================
+   DARK THEME (READABILITY FIRST)
+   Safe overlay – NO layout changes
+   ====================================================== */
+
+:root {
+  /* Backgrounds */
+  --bg: #0b0f14;
+  --panel: #121821;
+  --muted-bg: #0f141b;
+
+  /* Text */
+  --text: #e6e9ef;
+  --muted: #a0a8b3;
+
+  /* Accent */
+  --accent: #4da3ff;
+  --accent-2: #7ab8ff;
+
+  /* Borders & shadows */
+  --border: rgba(255,255,255,0.08);
+  --card-shadow: 0 8px 28px rgba(0,0,0,0.6);
+  --card-shadow-strong: 0 16px 48px rgba(0,0,0,0.75);
+
+  --danger: #ef4444;
+  --success: #22c55e;
+}
+
+/* ---------- Base ---------- */
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ---------- Panels ---------- */
+#leftBox,
+#rightBox {
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+/* Explorer header */
+#explorerHeader {
+  background: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.03),
+    rgba(255,255,255,0.01)
+  );
+}
+
+/* ---------- Explorer ---------- */
+.file-item {
+  color: var(--text);
+}
+.file-item:hover {
+  background: rgba(77,163,255,0.12);
+}
+.file-item.active {
+  background: rgba(77,163,255,0.2);
+}
+
+/* Path bar */
+#explorerNav {
+  background: var(--muted-bg);
+}
+#currentPath {
+  color: var(--muted);
+}
+
+/* ---------- Cards ---------- */
+.exercise-card,
+.header-card {
+  background: #151c27;
+  border: 1px solid var(--border);
+}
+
+.exercise-card-header,
+.header-card-header {
+  background: rgba(255,255,255,0.02);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Header children indentation */
+.header-children {
+  border-left: 2px solid rgba(255,255,255,0.04);
+}
+
+/* ---------- Text hierarchy ---------- */
+.rp-header h2 {
+  color: #f1f5f9;
+}
+
+.rp-set-header {
+  color: #cbd5e1;
+}
+
+/* ---------- Inputs ---------- */
+input,
+select {
+  background: #0f141b;
+  color: var(--text);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+input::placeholder {
+  color: #94a3b8;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(77,163,255,0.25);
+}
+
+/* ---------- Buttons ---------- */
+.rp-btn,
+button {
+  background: linear-gradient(180deg, #4da3ff, #3b82f6);
+  color: #0b0f14;
+}
+
+.rp-btn:hover {
+  filter: brightness(1.05);
+}
+
+.rp-btn-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px dashed var(--border);
+}
+
+.rp-btn-danger {
+  background: linear-gradient(180deg, #f87171, #ef4444);
+  color: #0b0f14;
+}
+
+/* ---------- Drag & Drop ---------- */
+.drag-placeholder {
+  background: rgba(77,163,255,0.12);
+  border: 2px dashed rgba(77,163,255,0.4);
+}
+
+.drag-ghost {
+  background: #151c27;
+}
+
+/* Empty header drop hint */
+.header-children:empty {
+  min-height: 44px;
+  margin: 8px 12px;
+  border: 2px dashed rgba(255,255,255,0.15);
+  border-radius: 8px;
+}
+
+.header-children:empty::after {
+  content: "Drop exercise here";
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px;
+}
+
+/* ---------- Context menu ---------- */
+#contextMenu {
+  background: #151c27;
+  border: 1px solid var(--border);
+}
+
+/* ---------- Scrollbars (optional but nice) ---------- */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f14;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,0.25);
+}
+
+/* =========================================
+   INPUT READABILITY FIX
+   ========================================= */
+
+/* All inputs & selects */
+input,
+select {
+  background-color: #0e141b !important;   /* darker than cards */
+  color: #f1f5f9 !important;              /* near-white text */
+  border: 1px solid rgba(255,255,255,0.16);
+}
+
+/* Numeric inputs (weights / reps / seconds) */
+input[type="number"],
+.rp-weight,
+.rp-reps,
+.rp-seconds,
+.rp-percent {
+  color: #ffffff !important;
+  font-weight: 500;
+}
+
+/* Placeholder text */
+input::placeholder {
+  color: #8b95a7;
+  opacity: 1;
+}
+
+/* Focus state */
+input:focus,
+select:focus {
+  background-color: #0b1117;
+  border-color: #4da3ff;
+  box-shadow: 0 0 0 2px rgba(77,163,255,0.35);
+  outline: none;
+}
+
+/* Disabled inputs (future-proofing) */
+input:disabled {
+  background-color: #0a0f14;
+  color: #6b7280;
+}

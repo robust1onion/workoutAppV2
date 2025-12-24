@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.ico">
+    <title>workout-app</title>
+    <link rel="stylesheet" href="style/original.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Top-left utility rail -->
+        <div id="utilityRail">
+        <button class="rp-btn rp-btn-ghost" id="btnExportAll">⬇ Export All</button>
+        <button class="rp-btn rp-btn-ghost" id="btnImportAll">⬆ Import All</button>
+        <button class="rp-btn rp-btn-ghost" id="btnResetAll">🧹 Reset Data</button>
+        </div>
+        <div id="topAppContainer">
+            <div id="leftBox">
+                <div id="explorerHeader">
+                    <h3>Workouts</h3>
+                    <div id="explorerButtons">
+                    <button id="newFolderBtn">+ Folder</button>
+                    <button id="newWorkoutBtn">+ Workout</button>
+                    <button id="sortBtn">A → Z</button>
+                    </div>
+                </div>
+                <div id="explorerNav">
+                    <button id="upDirBtn">⬆</button>
+                    <span id="currentPath">/</span>
+                </div>
+                <div id="workoutList">
+                    <button class="file-item">📁 Back</button>
+                    <button class="file-item">📁 Chest 1</button>
+                    <button class="file-item">📄 Cardio</button>
+                    <button class="file-item">📄 Legs</button>
+                </div>
+            </div>
+            <div id="rightBox">
+            </div>
+        </div>
+
+        <div id="bottomAppContainer"></div>
+
+    </div>
+
+    <div id="contextMenu" style="display: none;">
+        <div id="renameFile">Rename</div>
+        <div id="downloadFile">Download</div>
+        <div id="deleteFile">Delete</div>
+    </div>
+    <script type="module" src="src/index.js"></script>
+</body>
+</html>
+

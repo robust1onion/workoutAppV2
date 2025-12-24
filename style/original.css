@@ -1,0 +1,803 @@
+/* ==========================================================================
+   style.css — Clean Professional (Linear-style)
+   - Modern, minimal, rounded cards
+   - Subtle shadows and crisp blue accents
+   - Polished controls for rp-* components and drag/drop
+   ========================================================================== */
+
+/* -------------------- Typography + Base -------------------- */
+:root{
+  --bg: #f5f7fb;
+  --panel: #ffffff;
+  --muted: #6b7280;
+  --text: #111827;
+  --accent: #0366d6;        /* primary blue */
+  --accent-2: #1e90ff;
+  --border: rgba(15,23,42,0.06);
+  --radius: 12px;
+  --glass: rgba(255,255,255,0.6);
+  --card-shadow: 0 6px 18px rgba(17,24,39,0.06);
+  --card-shadow-strong: 0 12px 30px rgba(17,24,39,0.10);
+  --muted-bg: #f3f6fb;
+  --danger: #dc3545;
+  --success: #16a34a;
+  --ui-gap: 14px;
+}
+
+* { box-sizing: border-box; }
+html,body { height: 100%;  overflow-x: hidden; overflow-y: auto; }
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  line-height: 1.45;
+  padding: 22px;
+  padding-bottom: 22px;
+}
+
+/* -------------------- App Layout -------------------- */
+#topAppContainer {
+  display: flex;
+  gap: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  align-items: flex-start;
+  min-height: auto;
+}
+
+/* Left explorer */
+#leftBox {
+  width: 600px;
+  min-width: 260px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  display:flex;
+  flex-direction:column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+/* Right content area */
+#rightBox {
+  flex: 1;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
+  border: 1px solid var(--border);
+  min-height: 60vh;
+  display:flex;
+  flex-direction:column;
+  gap: 18px;
+}
+
+/* Header area */
+#explorerHeader {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+  background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0.4));
+}
+#explorerHeader h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin:0;
+}
+
+/* Action buttons - unified */
+#explorerButtons, .rp-header-controls {
+  display:flex;
+  gap:8px;
+}
+
+/* Primary button */
+button, .rp-btn {
+  font-family: inherit;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  transition: transform .08s ease, box-shadow .12s ease, background .12s ease;
+  box-shadow: none;
+  align-items:center;
+  display:inline-flex;
+  gap:8px;
+}
+button:hover, .rp-btn:hover { transform: translateY(-1px); }
+.rp-btn:active { transform: translateY(0); }
+.rp-btn.rp-btn-primary { background: var(--accent); }
+.rp-btn.rp-btn-danger { background: var(--danger); }
+.rp-btn.rp-btn-ghost { background: transparent; color: var(--text); border: 1px dashed rgba(15,23,42,0.06); }
+
+/* small/secondary buttons */
+.rp-btn-small {
+  padding:6px 8px;
+  font-size: 12px;
+}
+
+.rp-btn-smaller{
+  width: 28px;
+  height: 28px;
+  padding: 0;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 600;
+
+  border-radius: 8px;
+  border: 1px solid rgba(239,68,68,0.35);
+
+  background: rgba(239,68,68,0.08);
+  color: rgb(185,28,28);
+
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+/* Subtle outline/ghost button style for secondary actions */
+.btn-ghost {
+  background: transparent;
+  border: 1px solid rgba(15,23,42,0.04);
+  color: var(--text);
+}
+
+/* Explorer nav */
+#explorerNav {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  border-bottom:1px solid rgba(15,23,42,0.03);
+  background: var(--muted-bg);
+}
+#upDirBtn {
+  background: #fff;
+  border: 1px solid rgba(15,23,42,0.04);
+  padding:6px 10px;
+  border-radius: 8px;
+}
+#currentPath { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Workout list */
+#workoutList {
+  padding: 12px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  overflow:auto;
+  min-height: 220px;
+}
+
+/* file items */
+.file-item {
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--text);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.file-item:hover { background: rgba(14, 116, 255, 0.06); color: var(--text); transform: translateY(-1px); }
+.file-item.active { background: rgba(14, 116, 255, 0.12); font-weight:600; }
+
+/* file row wrapper for extra controls alignment */
+.file-item-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  position: relative;
+}
+
+/* small control buttons in list */
+.file-action-btn, .dl-btn, .file-delete-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  padding:6px;
+  border-radius:8px;
+}
+.file-action-btn:hover, .dl-btn:hover, .file-delete-btn:hover { background: rgba(15,23,42,0.03); color: var(--accent); }
+
+/* Context menu */
+#contextMenu {
+  position:absolute;
+  background:var(--panel);
+  border:1px solid rgba(15,23,42,0.06);
+  border-radius:10px;
+  box-shadow: var(--card-shadow-strong);
+  width:220px;
+  z-index:9999;
+  display:none;
+  overflow:hidden;
+}
+
+/* -------------------- Right Panel: Editor -------------------- */
+.rp-header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.rp-header h2 { font-size:18px; margin:0; font-weight:700; }
+
+/* Add row */
+.rp-add-exercise-row {
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+
+/* Exercises list container */
+.rp-exercises-list {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  overflow:auto;
+  padding-bottom: 12px;
+}
+
+/* Exercise card */
+.exercise-card, .header-card {
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid rgba(15,23,42,0.04);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  display:block;
+}
+
+/* lifted state for ghost / drag */
+.exercise-card.dragging, .draggable-exercise.is-dragging {
+  opacity:0.5;
+  transform: scale(0.995);
+  box-shadow: var(--card-shadow-strong);
+}
+
+/* card header */
+.exercise-card-header, .header-card-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 14px;
+  gap:12px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+
+/* title wrap: drag-handle + name area */
+.exercise-title-wrap { display:flex; align-items:center; gap:10px; }
+
+/* drag handle */
+.drag-handle {
+  cursor: grab;
+  padding:6px 8px;
+  border-radius:8px;
+  user-select:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:16px;
+  color: rgba(17,24,39,0.6);
+  transition: transform .08s ease, opacity .12s ease;
+}
+.drag-handle:hover { transform: scale(1.05); opacity: 0.95; }
+.drag-handle:active { cursor: grabbing; transform: scale(0.98); }
+
+/* name inputs */
+.rp-exercise-name, .rp-exercise-search, .rp-input, .rp-exercise-select {
+  border: 1px solid rgba(15,23,42,0.06);
+  padding:8px 10px;
+  border-radius:8px;
+  background: #fff;
+  font-size:13px;
+}
+
+/* toggle button */
+.rp-btn-toggle {
+  width:36px; height:36px; border-radius:8px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border: 1px solid rgba(15,23,42,0.04);
+  background: transparent;
+}
+
+/* card content */
+.exercise-card-content { padding:12px 14px; }
+
+/* sets wrapper */
+.rp-sets-wrapper { padding-top:8px; gap:8px; display:block; }
+.rp-set-row { display:grid; grid-template-columns: 40px 100px 80px 80px 80px 1fr 40px; gap:8px; align-items:center; padding:6px 0; }
+
+/* set header */
+.rp-set-header { display:grid; grid-template-columns: 40px 100px 80px 80px 80px 1fr 40px; gap:8px; padding-bottom:10px; font-weight:600; color: #374151; }
+
+/* small controls */
+.rp-btn-duplicate { background: var(--accent); color:#fff; border-radius:10px; padding:8px 10px; }
+
+/* subtle meta row */
+.rp-meta-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px; color:var(--muted); }
+
+/* header children wrapper (collapsible) */
+.header-children {
+  overflow: hidden;
+  max-height: 9999px;
+  transition: max-height 220ms ease;
+  padding-left: 12px;
+  margin-top: 10px;
+  margin-bottom: 6px;
+}
+
+/* header add button (subtle style) */
+.rp-btn-header-add {
+  background: #fbfdff;
+  border: 1px dashed rgba(14, 116, 255, 0.18);
+  color: #234a7a;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+/* remove button style */
+.rp-btn.rp-btn-danger {
+  background: var(--danger);
+  color: white;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+/* placeholder & ghost styling for DnD */
+.drag-ghost {
+  opacity: 0.95;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(17,24,39,0.12);
+  transition: none !important;
+  pointer-events: none;
+}
+.drag-placeholder {
+  border: 2px dashed rgba(3,102,214,0.18);
+  background: rgba(3,102,214,0.04);
+  border-radius: 10px;
+  margin: 6px 0;
+  transition: all 120ms ease;
+  min-height: 42px;
+}
+
+/* responsive tweaks */
+@media (max-width: 900px) {
+  #topAppContainer { flex-direction: column; padding: 14px; gap: 12px; }
+  #leftBox { width: 100%; min-width: unset; order: 2; }
+  #rightBox { order: 1; min-height: 55vh; padding: 16px; }
+  .rp-set-row { grid-template-columns: 32px 80px 70px 70px 60px 1fr 40px; }
+}
+
+/* small utilities */
+.hide { display:none; }
+.remove { background: var(--danger); color: white; border-radius:6px; width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; }
+
+/* subtle focus states for accessibility */
+input:focus, select:focus, button:focus {
+  outline: 3px solid rgba(3,102,214,0.12);
+  outline-offset: 2px;
+}
+
+/* final polish — smoother card transitions */
+.exercise-card, .header-card {
+  will-change: transform, opacity;
+}
+
+/* ensure consistent link/button text sizes */
+button, .rp-btn, .file-item { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; }
+
+.header-children:empty {
+  min-height: 48px;
+  border: 2px dashed rgba(56,189,248,0.35);
+  border-radius: 8px;
+  margin: 8px 12px;
+}
+.header-children:empty::after {
+  content: "Drop exercise here";
+  color: #64748b;
+  font-size: 12px;
+  display: block;
+  text-align: center;
+  padding: 10px;
+}
+
+/* =========================================
+   Bottom App – Workout Log (Style-Aligned)
+   ========================================= */
+
+#bottomAppContainer {
+  margin-top: 20px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
+  border: 1px solid var(--border);
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1400px;
+  margin: 12px auto 0;
+}
+
+/* Header / navigation */
+.log-header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(15,23,42,0.04);
+}
+
+.log-header strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Header buttons — reuse primary style */
+.log-header button {
+  font-family: inherit;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  transition: transform .08s ease, box-shadow .12s ease, background .12s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-header button:hover {
+  transform: translateY(-1px);
+}
+
+/* Controls */
+.log-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Body container — match editor panels */
+.log-body {
+  background: var(--panel);
+  border: 1px solid rgba(15,23,42,0.04);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Exercise blocks — card style */
+.log-exercise {
+  background: #fff;
+  border: 1px solid rgba(15,23,42,0.04);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Exercise header */
+.log-exercise-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+
+/* Set rows */
+.log-set-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Inputs — reuse rp-input feel */
+.log-set-row input {
+  width: 70px;
+  border: 1px solid rgba(15,23,42,0.06);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+  background: #fff;
+}
+
+/* Buttons — unified look */
+.log-btn {
+  background: transparent;
+  border: 1px solid rgba(15,23,42,0.08);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .12s ease, transform .08s ease;
+}
+
+.log-btn:hover {
+  background: rgba(15,23,42,0.04);
+  transform: translateY(-1px);
+}
+
+.log-btn-danger {
+  color: var(--danger);
+  border-color: rgba(220,38,38,0.3);
+}
+
+.log-btn-danger:hover {
+  background: rgba(220,38,38,0.08);
+}
+
+/* =========================================
+   Bottom App – Workout Log (extra polish)
+   ========================================= */
+
+.log-shell-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+
+.log-shell-title{
+  display:flex;
+  align-items:baseline;
+  gap:12px;
+}
+.log-shell-title h3{
+  margin:0;
+  font-size:16px;
+  font-weight:700;
+}
+.log-save-state{
+  font-size:12px;
+  color: var(--muted);
+  padding: 4px 8px;
+  border: 1px solid rgba(15,23,42,0.06);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.log-header{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.log-header-spacer{ flex: 1; }
+
+.log-controls{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.log-select{
+  min-width: 220px;
+}
+
+.log-body{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.log-empty{
+  padding: 18px;
+  border: 1px dashed rgba(15,23,42,0.10);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.6);
+}
+.log-empty-hint{
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.log-workout-title h4{
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.log-exercise-card{
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid rgba(15,23,42,0.04);
+  box-shadow: var(--card-shadow);
+  overflow:hidden;
+}
+
+.log-exercise-top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+.log-exercise-name{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.log-exercise-sub{
+  color: var(--muted);
+  font-size: 12px;
+}
+.log-exercise-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+
+.log-sets{
+  padding: 12px 14px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.log-set-row{
+  display:grid;
+  grid-template-columns: 36px 110px 110px 110px 1fr 44px;
+  gap:8px;
+  align-items:center;
+}
+.log-set-head{
+  font-weight: 600;
+  color: #374151;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+.log-cell-muted{ color: var(--muted); font-size: 13px; }
+
+@media (max-width: 900px){
+  .log-set-row{
+    grid-template-columns: 30px 90px 90px 90px 1fr 44px;
+  }
+}
+
+/* Undo toast */
+.log-toast{
+  position: sticky;
+  bottom: 10px;
+  margin-top: 10px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15,23,42,0.92);
+  color: white;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+  z-index: 10;
+}
+
+.log-toast .msg{
+  font-size: 13px;
+  opacity: 0.95;
+}
+
+.log-toast .actions{
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+
+.log-toast .undo{
+  background: rgba(255,255,255,0.14);
+  border: 1px solid rgba(255,255,255,0.18);
+  color: white;
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.log-toast .undo:hover{
+  background: rgba(255,255,255,0.20);
+}
+
+.log-section-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-top: 6px;
+  margin-bottom: 2px;
+  color: #374151;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.log-section-header::before,
+.log-section-header::after{
+  content:"";
+  flex:1;
+  height:1px;
+  background: rgba(15,23,42,0.08);
+}
+
+.log-section-header span{
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15,23,42,0.04);
+  border: 1px solid rgba(15,23,42,0.06);
+}
+
+.log-workout-title{
+  padding: 2px 2px 8px;
+}
+.log-workout-title h4{
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Top-left vertical utility rail */
+#utilityRail{
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 9999;
+}
+
+#utilityRail .rp-btn{
+  width: 140px;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(17,24,39,0.08);
+}
+
+/* don’t cover content on small screens */
+@media (max-width: 900px){
+  #utilityRail{
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0 0 12px;
+  }
+  #utilityRail .rp-btn{
+    width: auto;
+    box-shadow: none;
+  }
+}

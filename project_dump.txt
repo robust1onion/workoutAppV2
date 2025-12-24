@@ -1,0 +1,3279 @@
+
+
+================================================================================
+# File: copy_files.py
+================================================================================
+import os
+
+def is_text_file(filepath):
+    """Check if file is likely a text file (skip binaries)."""
+    try:
+        with open(filepath, 'rb') as f:
+            chunk = f.read(1024)
+        if b'\0' in chunk:  # Detect null byte → probably binary
+            return False
+        return True
+    except Exception:
+        return False
+
+def collect_files(root_dir, output_file="project_dump.txt"):
+    with open(output_file, "w", encoding="utf-8") as out:
+        for dirpath, _, filenames in os.walk(root_dir):
+            for filename in filenames:
+                filepath = os.path.join(dirpath, filename)
+                
+                # Skip the output file itself to avoid recursion
+                if filepath.endswith(output_file):
+                    continue
+
+                if not is_text_file(filepath):
+                    out.write(f"\n# [Skipped binary or unreadable file: {filepath}]\n")
+                    continue
+
+                try:
+                    with open(filepath, "r", encoding="utf-8") as f:
+                        content = f.read()
+                except Exception as e:
+                    out.write(f"\n# [Error reading {filepath}: {e}]\n")
+                    continue
+
+                rel_path = os.path.relpath(filepath, root_dir)
+                out.write(f"\n\n{'='*80}\n# File: {rel_path}\n{'='*80}\n")
+                out.write(content)
+                out.write("\n")
+    
+    print(f"✅ All files collected into: {output_file}")
+
+if __name__ == "__main__":
+    # Use the current folder as the root (where this script is placed)
+    collect_files(os.getcwd())
+
+
+# [Skipped binary or unreadable file: C:\Users\onion\Documents\WEB DEVELOPMENT\FITNESS TRACKER\fitness tracker REVAMP v4\favicon.ico]
+
+
+================================================================================
+# File: index.html
+================================================================================
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.ico">
+    <title>workout-app</title>
+    <link rel="stylesheet" href="style/original.css">
+</head>
+<body>
+    <div id="app">
+        <div id="topAppContainer">
+            <div id="leftBox">
+                <div id="explorerHeader">
+                    <h3>Workouts</h3>
+                    <div id="explorerButtons">
+                    <button id="newFolderBtn">+ Folder</button>
+                    <button id="newWorkoutBtn">+ Workout</button>
+                    <button id="sortBtn">A → Z</button>
+                    </div>
+                </div>
+                <div id="explorerNav">
+                    <button id="upDirBtn">⬆</button>
+                    <span id="currentPath">/</span>
+                </div>
+                <div id="workoutList">
+                    <button class="file-item">📁 Back</button>
+                    <button class="file-item">📁 Chest 1</button>
+                    <button class="file-item">📄 Cardio</button>
+                    <button class="file-item">📄 Legs</button>
+                </div>
+            </div>
+            <div id="rightBox">
+            </div>
+        </div>
+
+        <div id="bottomAppContainer"></div>
+
+    </div>
+
+    <div id="contextMenu" style="display: none;">
+        <div id="renameFile">Rename</div>
+        <div id="downloadFile">Download</div>
+        <div id="deleteFile">Delete</div>
+    </div>
+    <script type="module" src="src/index.js"></script>
+</body>
+</html>
+
+
+================================================================================
+# File: save.js
+================================================================================
+
+
+
+================================================================================
+# File: src\index.js
+================================================================================
+import { constants } from "./state.js";
+import { renderAll, renderExplorer, openFile } from "./ui/render.js";
+import { addFolder, addWorkout, importFile, sortCurrentFolder } from "./ui/explorer.js";
+import { renderLogPanel } from "./ui/logPanel.js";
+
+renderAll();
+
+// Go up directory
+document.getElementById('upDirBtn').addEventListener('click', () => {
+    if (constants.directoryPath.length > 0) {
+        constants.directoryPath.pop();
+
+        if (constants.directoryPath.length === 0) {
+            constants.currentDirectory = "C:\\";
+        } else {
+            constants.currentDirectory = "C:\\" + constants.directoryPath.join('\\');
+        }
+        renderExplorer();
+    }
+});
+
+// New folder
+document.getElementById("newFolderBtn").addEventListener("click", () => {
+    const name = prompt("Enter folder name:");
+    if (name) addFolder(name);
+});
+
+// New file
+document.getElementById("newWorkoutBtn").addEventListener("click", () => {
+    const name = prompt("Enter workout name:");
+    if (name) addWorkout(name);
+});
+
+// Sorting
+document.getElementById("sortBtn").addEventListener("click", () => {
+    sortCurrentFolder();
+    renderExplorer();
+});
+
+// Global JSON import drag area
+const dropZone = document.body;
+
+dropZone.addEventListener("dragover", (e) => {
+    // Only highlight if real files are being dragged in from outside
+    if (!e.dataTransfer.types.includes("Files")) {
+        e.preventDefault();
+        return;
+    }
+
+    e.preventDefault();
+    dropZone.style.background = "#e8f3ff";
+});
+
+dropZone.addEventListener("dragleave", () => {
+    dropZone.style.background = "";
+});
+
+dropZone.addEventListener("drop", (e) => {
+    dropZone.style.background = "";
+    e.preventDefault();
+
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith(".json")) {
+        importFile(file);
+    }
+});
+
+renderLogPanel();
+
+
+================================================================================
+# File: src\state.js
+================================================================================
+const version = '1.0';
+
+export const constants = {
+    currentDirectory: "\\", 
+    directoryPath: [], 
+    openedFile: null, 
+    currentPath: document.getElementById('currentPath'), 
+    workoutList: document.getElementById('workoutList'), 
+    rightBox: document.getElementById('rightBox'), 
+    table: document.getElementById('workoutTableBody'), 
+    name: document.getElementById('name'),
+}
+
+export const files = {
+  name: '/',
+  type: 'folder',
+  children: [
+    {
+      name: 'Chest',
+      type: 'folder',
+      children: []
+    },
+    {
+      name: 'Back',
+      type: 'folder',
+      children: [
+        { name: 'Pull Day', type: 'file', data: [] },
+        { name: 'Lat Focus', type: 'file', data: [] },
+      ]
+    },
+    { name: 'Cardio', type: 'file', data: [] }
+  ]
+};
+
+/* ===============================
+   Workout Logs (Persistent)
+   =============================== */
+
+const LOGS_KEY = "rp_workout_logs_v1";
+const DATE_KEY = "rp_current_log_date_v1";
+
+export const workoutLogs = JSON.parse(
+  localStorage.getItem(LOGS_KEY) || "{}"
+);
+
+export const logState = {
+  currentDate: new Date(
+    localStorage.getItem(DATE_KEY) || Date.now()
+  )
+};
+
+export function saveLogs() {
+  saveAll();
+}
+
+// state.js (add/adjust these)
+const STORAGE_KEY = "fitnessTracker.appData";
+const SCHEMA_VERSION = 1;
+
+// Example: ensure these are exported from state.js already
+// export let files = ...
+// export let workoutLogs = ...
+// export let logState = ...
+
+export function getAppData() {
+  return {
+    files,
+    workoutLogs,
+    logState: {
+      ...logState,
+      currentDate: logState.currentDate instanceof Date
+        ? logState.currentDate.toISOString()
+        : logState.currentDate,
+    },
+  };
+}
+
+export function setAppData(data) {
+  // minimal validation + fallbacks
+  if (data?.files) {
+    // replace in-place if your app expects same object reference,
+    // otherwise assign if your app architecture supports it.
+    // simplest: overwrite exported bindings if they are `let`.
+    // If your files/workoutLogs are const objects, mutate instead.
+  }
+
+  // Safer approach: mutate objects to keep references stable
+  if (data?.files) {
+    Object.keys(files).forEach(k => delete files[k]);
+    Object.assign(files, data.files);
+  }
+  if (data?.workoutLogs) {
+    Object.keys(workoutLogs).forEach(k => delete workoutLogs[k]);
+    Object.assign(workoutLogs, data.workoutLogs);
+  }
+  if (data?.logState) {
+    Object.assign(logState, data.logState);
+    if (typeof logState.currentDate === "string") {
+      logState.currentDate = new Date(logState.currentDate);
+    }
+  }
+}
+
+export function saveAll() {
+  const payload = {
+    app: "FitnessTracker",
+    schemaVersion: SCHEMA_VERSION,
+    savedAt: new Date().toISOString(),
+    data: getAppData(),
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+}
+
+export function loadAll() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return false;
+
+  try {
+    const payload = JSON.parse(raw);
+
+    // Basic validation
+    if (payload?.app !== "FitnessTracker" || !payload?.data) return false;
+
+    // Future migrations:
+    // if (payload.schemaVersion === 0) payload = migrate0to1(payload);
+
+    setAppData(payload.data);
+    return true;
+  } catch (e) {
+    console.warn("Failed to load saved data:", e);
+    return false;
+  }
+}
+
+
+
+================================================================================
+# File: src\data\exerciseCategories.js
+================================================================================
+export const exerciseCategories = {
+  Chest: [
+    "Bench Press",
+    "Incline Bench Press",
+    "Decline Bench Press",
+    "Dumbbell Bench Press",
+    "Incline Dumbbell Press",
+    "Chest Fly",
+    "Dumbbell Fly",
+    "Cable Fly",
+    "Low-to-High Cable Fly",
+    "Pec Deck",
+    "Push-Up",
+    "Weighted Push-Up",
+    "Chest Dips",
+    "Smith Machine Bench Press"
+  ],
+
+  Back: [
+    "Deadlift",
+    "Rack Pull",
+    "Bent-Over Row",
+    "Pendlay Row",
+    "Barbell Row",
+    "Dumbbell Row",
+    "Single-Arm Dumbbell Row",
+    "Pull-Up",
+    "Chin-Up",
+    "Lat Pulldown",
+    "Wide-Grip Lat Pulldown",
+    "Close-Grip Lat Pulldown",
+    "Seated Cable Row",
+    "T-Bar Row",
+    "Inverted Row",
+    "Straight-Arm Pulldown",
+    "Back Extension"
+  ],
+
+  Shoulders: [
+    "Shoulder Press",
+    "Barbell Overhead Press",
+    "Dumbbell Shoulder Press",
+    "Arnold Press",
+    "Lateral Raise",
+    "Cable Lateral Raise",
+    "Front Raise",
+    "Plate Front Raise",
+    "Rear Delt Fly",
+    "Reverse Pec Deck",
+    "Upright Row",
+    "Face Pull",
+    "Push Press"
+  ],
+
+  Legs: [
+    "Squat",
+    "Back Squat",
+    "Front Squat",
+    "Goblet Squat",
+    "Box Squat",
+    "Leg Press",
+    "Romanian Deadlift",
+    "Stiff-Leg Deadlift",
+    "Lunge",
+    "Walking Lunge",
+    "Reverse Lunge",
+    "Bulgarian Split Squat",
+    "Step-Up",
+    "Leg Extension",
+    "Seated Hamstring Curl",
+    "Lying Hamstring Curl",
+    "Nordic Curl",
+    "Calf Raise",
+    "Seated Calf Raise",
+    "Standing Calf Raise"
+  ],
+
+  Arms: [
+    "Barbell Curl",
+    "EZ-Bar Curl",
+    "Dumbbell Curl",
+    "Alternating Dumbbell Curl",
+    "Preacher Curl",
+    "Concentration Curl",
+    "Hammer Curl",
+    "Cable Curl",
+    "Skullcrusher",
+    "Close-Grip Bench Press",
+    "Tricep Pushdown",
+    "Rope Tricep Pushdown",
+    "Overhead Tricep Extension",
+    "Dips",
+    "Bench Dips",
+    "Kickback"
+  ],
+
+  Core: [
+    "Plank",
+    "Side Plank",
+    "Crunch",
+    "Cable Crunch",
+    "Hanging Leg Raise",
+    "Captain’s Chair Leg Raise",
+    "Lying Leg Raise",
+    "Ab Wheel Rollout",
+    "Russian Twist",
+    "Bicycle Crunch",
+    "Mountain Climbers",
+    "Toe Touches"
+  ],
+
+  Glutes: [
+    "Hip Thrust",
+    "Barbell Hip Thrust",
+    "Glute Bridge",
+    "Cable Kickback",
+    "Frog Pumps",
+    "Step-Back Lunge",
+    "Curtsy Lunge",
+    "Smith Machine Squat"
+  ],
+
+  FullBody: [
+    "Clean",
+    "Power Clean",
+    "Clean and Press",
+    "Snatch",
+    "Thruster",
+    "Man Maker",
+    "Burpee",
+    "Kettlebell Swing",
+    "Farmer’s Walk",
+    "Turkish Get-Up"
+  ],
+
+  Cardio: [
+    "Running",
+    "Jogging",
+    "Walking",
+    "Cycling",
+    "Stationary Bike",
+    "Rowing Machine",
+    "Elliptical",
+    "Stair Climber",
+    "Jump Rope",
+    "Sprints"
+  ]
+};
+
+
+
+================================================================================
+# File: src\data\exerciseHistory.js
+================================================================================
+export const exerciseHistory = new Set();
+
+// Add to history
+export function rememberExercise(name) {
+  if (name && name.trim() !== "") {
+    exerciseHistory.add(name.trim());
+  }
+}
+
+
+
+================================================================================
+# File: src\ui\dragExercises.js
+================================================================================
+// src/ui/dragExercises.js
+// Full rewrite: ghost-clone dragging, placeholder insertion, scroll-safe movement, and auto-scroll.
+
+let state = {
+  draggingEl: null,        // original card element being dragged
+  ghost: null,             // floating clone that follows pointer
+  placeholder: null,       // placeholder element in DOM
+  startPointerOffsetY: 0,  // pointer offset inside the card
+  rootList: null,          // top-level container passed to enableExerciseDrag
+  fileObj: null,           // file object containing exercises (passed in)
+  uidLookup: new Map(),    // uid -> original data object lookup
+  autoScrollRaf: null,     // requestAnimationFrame id for auto-scroll loop
+  lastPointerEvent: null,  // last pointer event (for auto-scroll)
+  autoScrollActive: false, // whether auto-scroll is running
+};
+
+const AUTO_SCROLL_MARGIN = 80;   // px from viewport edge to trigger auto-scroll
+const AUTO_SCROLL_SPEED = 12;    // px per frame max
+
+export function enableExerciseDrag(rootList, fileObj) {
+  // store references
+  state.rootList = rootList;
+  state.fileObj = fileObj;
+
+  // rebuild uid lookup (map uid -> object reference)
+  state.uidLookup.clear();
+  (fileObj.exercises || []).forEach(item => {
+    if (item.__uid) state.uidLookup.set(item.__uid, item);
+    if (item.type === "Header" && Array.isArray(item.children)) {
+      item.children.forEach(ch => { if (ch.__uid) state.uidLookup.set(ch.__uid, ch); });
+    }
+  });
+
+  // use event delegation to catch pointerdown on any .drag-handle inside the list
+  rootList.addEventListener("pointerdown", function delegatedPointerDown(e) {
+    const handle = e.target.closest(".drag-handle");
+    if (!handle) return;
+    const card = handle.closest(".exercise-card, .header-card");
+    if (!card) return;
+
+    // Only left button / primary pointer
+    if (e.button !== 0) return;
+
+    startDrag(e, card);
+  });
+}
+
+// ----- Drag lifecycle -----
+
+function startDrag(e, card) {
+  e.preventDefault();
+
+  state.draggingEl = card;
+  state.lastPointerEvent = e;
+
+  // capture pointer so we get pointerup even if the pointer leaves the element
+  try { card.setPointerCapture?.(e.pointerId); } catch (err) {}
+
+  // compute pointer offset inside card so the ghost stays "grabbed" at the same point
+  const rect = card.getBoundingClientRect();
+  state.startPointerOffsetY = e.clientY - rect.top;
+
+  // create placeholder with same height & classes for styling
+  state.placeholder = document.createElement("div");
+  state.placeholder.className = "drag-placeholder";
+  state.placeholder.style.height = rect.height + "px";
+  state.placeholder.style.width = rect.width + "px";
+  state.placeholder.style.boxSizing = "border-box";
+
+  // insert placeholder in DOM where the card currently is
+  card.after(state.placeholder);
+
+  // create ghost (clone) that follows the pointer
+  state.ghost = card.cloneNode(true);
+  state.ghost.classList.add("drag-ghost");
+  // style the ghost for fixed positioning above layout
+  Object.assign(state.ghost.style, {
+    position: "fixed",
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.width + "px",
+    zIndex: 9999,
+    pointerEvents: "none",
+    opacity: 0.92,
+    transform: "translateZ(0)",
+    boxShadow: "0 8px 24px rgba(0,0,0,0.12)"
+  });
+
+  // hide original visually (but keep in DOM for reference)
+  state.draggingEl.style.visibility = "hidden";
+
+  document.body.appendChild(state.ghost);
+
+  // listen for pointer move / up on document
+  document.addEventListener("pointermove", onMove, { passive: false });
+  document.addEventListener("pointerup", onEnd, { passive: true });
+
+  // start auto-scroll loop
+  state.autoScrollActive = true;
+  startAutoScrollLoop();
+}
+
+function onMove(e) {
+  if (!state.draggingEl) return;
+  e.preventDefault(); // stop text selection etc.
+  state.lastPointerEvent = e;
+
+  // update ghost position to follow pointer, using the stored pointer offset
+  const x = e.clientX;
+  const y = e.clientY - state.startPointerOffsetY;
+  state.ghost.style.left = (x - 8) + "px"; // slight x-offset so pointer isn't occluded
+  state.ghost.style.top = y + "px";
+
+  // determine drop container (header's .header-children or root list)
+  const { container, index } = findDropContainerAndIndex(e);
+
+  if (!container) return;
+
+  // insert placeholder at computed index
+  const children = Array.from(container.children).filter(n => n !== state.ghost && n !== state.placeholder && n !== state.draggingEl);
+  if (index >= children.length) {
+    // append
+    if (container !== state.placeholder.parentElement) container.appendChild(state.placeholder);
+    else if (state.placeholder.nextSibling) container.appendChild(state.placeholder); // move placeholder to end
+  } else {
+    // insert before children[index]
+    const ref = children[index];
+    if (ref && ref !== state.placeholder) container.insertBefore(state.placeholder, ref);
+  }
+}
+
+function onEnd(e) {
+  if (!state.draggingEl) return;
+
+  // remove ghost and reveal original
+  state.ghost?.remove();
+  state.ghost = null;
+
+  state.draggingEl.style.visibility = ""; // restore
+
+  // replace placeholder with the original card
+  if (state.placeholder && state.placeholder.parentElement) {
+    state.placeholder.replaceWith(state.draggingEl);
+  }
+
+  // stop auto-scroll loop
+  state.autoScrollActive = false;
+
+  // cleanup listeners
+  document.removeEventListener("pointermove", onMove);
+  document.removeEventListener("pointerup", onEnd);
+
+  // reconstruct fileObj.exercises from DOM order
+  applyNewOrderFromDOM();
+
+  // small timeout to allow UI to settle before re-enabling drag logic
+  setTimeout(() => {
+    // re-run uidLookup update to ensure references are correct for next drag
+    state.uidLookup.clear();
+    (state.fileObj.exercises || []).forEach(item => {
+      if (item.__uid) state.uidLookup.set(item.__uid, item);
+      if (item.type === "Header" && Array.isArray(item.children)) {
+        item.children.forEach(ch => { if (ch.__uid) state.uidLookup.set(ch.__uid, ch); });
+      }
+    });
+  }, 30);
+
+  // final cleanup
+  state.draggingEl = null;
+  state.placeholder = null;
+  state.lastPointerEvent = null;
+}
+
+// ----- Helper: find drop container and index inside that container -----
+// Returns a container element and an index (0..n) where the placeholder should be inserted.
+function findDropContainerAndIndex(e) {
+  // pick the element directly under the pointer (ignore the ghost by temporarily hiding it if necessary)
+  let el = document.elementFromPoint(e.clientX, e.clientY);
+  if (!el) {
+    // fallback to root list
+    return { container: state.rootList, index: state.rootList.children.length };
+  }
+
+  // If element is the ghost clone (it could be under pointer because pointer overlaps ghost),
+  // try offsetting the point slightly vertically to get the underlying element
+  if (el.closest && el.closest(".drag-ghost")) {
+    el = document.elementFromPoint(e.clientX, e.clientY - state.startPointerOffsetY) || el;
+  }
+
+  const headerCard = el.closest(".header-card");
+  const headerChildren =
+    headerCard?.querySelector(".header-children") || null;
+
+  const root = el.closest(".rp-exercises-list");
+
+  const container = headerChildren || root || state.rootList;
+
+
+  // compute index by walking the container's children
+  const children = Array.from(container.children).filter(n => n !== state.placeholder && n !== state.draggingEl && !n.classList.contains("drag-ghost"));
+
+  // pointer Y relative to container top
+  const containerRect = container.getBoundingClientRect();
+  const pointerY = e.clientY;
+
+  // default append
+  let insertIndex = children.length;
+
+  for (let i = 0; i < children.length; i++) {
+    const c = children[i];
+    const r = c.getBoundingClientRect();
+    const mid = r.top + r.height / 2;
+    if (pointerY < mid) {
+      insertIndex = i;
+      break;
+    }
+  }
+
+  return { container, index: insertIndex };
+}
+
+// ----- Rebuild fileObj.exercises based on DOM structure -----
+function applyNewOrderFromDOM() {
+  if (!state.rootList || !state.fileObj) return;
+
+  const newRoot = [];
+  const children = Array.from(state.rootList.children);
+
+  for (let node of children) {
+    if (node.classList.contains("header-card")) {
+      const headerUid = node.dataset.uid;
+      const headerObj = state.uidLookup.get(headerUid);
+
+      // If we can't find the original object, skip
+      if (!headerObj) continue;
+
+      // clone the header object (shallow) to avoid aliasing UI nodes; then rebuild children array in correct order
+      const clone = structuredClone(headerObj);
+      clone.children = [];
+
+      const wrapper = node.querySelector(".header-children");
+      if (wrapper) {
+        const childCards = Array.from(wrapper.querySelectorAll(".exercise-card"));
+        for (let c of childCards) {
+          const cu = c.dataset.uid;
+          const childObj = state.uidLookup.get(cu);
+          if (childObj) clone.children.push(childObj);
+        }
+      }
+
+      newRoot.push(clone);
+    } else if (node.classList.contains("exercise-card")) {
+      const uid = node.dataset.uid;
+      const obj = state.uidLookup.get(uid);
+      if (obj) newRoot.push(obj);
+    }
+  }
+
+  // replace fileObj.exercises with the new order
+  state.fileObj.exercises = newRoot;
+}
+
+// ----- Auto-scroll while dragging (near viewport edges) -----
+function startAutoScrollLoop() {
+  if (state.autoScrollRaf) cancelAnimationFrame(state.autoScrollRaf);
+
+  function step() {
+    if (!state.autoScrollActive) {
+      state.autoScrollRaf = null;
+      return;
+    }
+    const evt = state.lastPointerEvent;
+    if (evt) {
+      const y = evt.clientY;
+      const vh = window.innerHeight;
+
+      let scrollBy = 0;
+      if (y < AUTO_SCROLL_MARGIN) {
+        // near top
+        const pct = (AUTO_SCROLL_MARGIN - y) / AUTO_SCROLL_MARGIN;
+        scrollBy = -Math.min(AUTO_SCROLL_SPEED * pct, AUTO_SCROLL_SPEED);
+      } else if (y > vh - AUTO_SCROLL_MARGIN) {
+        const pct = (y - (vh - AUTO_SCROLL_MARGIN)) / AUTO_SCROLL_MARGIN;
+        scrollBy = Math.min(AUTO_SCROLL_SPEED * pct, AUTO_SCROLL_SPEED);
+      }
+
+      if (scrollBy !== 0) {
+        window.scrollBy({ top: scrollBy, behavior: "auto" });
+      }
+    }
+
+    state.autoScrollRaf = requestAnimationFrame(step);
+  }
+
+  state.autoScrollRaf = requestAnimationFrame(step);
+}
+
+export default {
+  enableExerciseDrag
+};
+
+
+
+================================================================================
+# File: src\ui\explorer.js
+================================================================================
+import { files, constants } from "../state.js";
+import { renderExplorer } from "./render.js";
+
+export function getCurrentFolder() {
+    let temp = files;
+
+    for (let i = 0; i < constants.directoryPath.length; i++) {
+        const next = temp.children.find(
+            (child) => child.name === constants.directoryPath[i] && child.type === 'folder'
+        );
+        if (next) {
+            temp = next;
+        } else {
+            console.warn("Folder not found:", constants.directoryPath[i]);
+            break;
+        }
+    }
+
+    return temp;
+}
+
+export function getChildFiles() {
+    let temp = getCurrentFolder();
+
+    return temp.children.map(child => ({
+        name: child.name,
+        type: child.type,
+        emoji: child.type === 'folder' ? '📁 ' : '📄 '
+    }));
+}
+
+export function addFolder(name) {
+    const currentFolder = getCurrentFolder();
+
+    // prevent duplicates
+    if (currentFolder.children.some(child => child.name === name)) {
+        alert("A folder or workout with that name already exists!");
+        return;
+    }
+
+    currentFolder.children.push({
+        name,
+        type: "folder",
+        children: []
+    });
+
+    renderExplorer();
+}
+
+export function addWorkout(name) {
+    const currentFolder = getCurrentFolder();
+
+    if (currentFolder.children.some(child => child.name === name)) {
+        alert("A folder or workout with that name already exists!");
+        return;
+    }
+
+    currentFolder.children.push({
+        name,
+        type: "file",
+        data: [] // for your workout entries later
+    });
+
+    renderExplorer();
+}
+
+export function downloadItem(item) {
+    const blob = new Blob([JSON.stringify(item, null, 2)], {
+        type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = item.name + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+export function importFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const obj = JSON.parse(e.target.result);
+            const current = getCurrentFolder();
+
+            if (current.children.some((c) => c.name === obj.name)) {
+                alert("Item with that name already exists!");
+                return;
+            }
+
+            current.children.push(obj);
+            renderExplorer();
+        } catch (err) {
+            alert("Invalid JSON file!");
+        }
+    };
+    reader.readAsText(file);
+}
+
+export function deleteItem(item) {
+  const parentFolder = getCurrentFolder();
+
+  // Remove the item from the parent's children array
+  const index = parentFolder.children.findIndex(child => child === item);
+  if (index !== -1) {
+    parentFolder.children.splice(index, 1);
+  }
+}
+
+export function renameFolderOrFile(oldName, newName) {
+  const parentFolder = getCurrentFolder();
+
+  // Find the item by name and update its name
+  const item = parentFolder.children.find(child => child.name === oldName);
+  if (item) {
+    item.name = newName;
+    renderExplorer();  // Re-render after renaming
+  } else {
+    alert('Item not found!');
+  }
+}
+
+export function getItemByName(name) {
+    const parentFolder = getCurrentFolder();
+    return parentFolder.children.find(item => item.name === name);
+}
+
+export function moveItem(draggedItem, targetItem) {
+    const parentFolder = getCurrentFolder();
+
+    if (draggedItem === targetItem) return; // Can't drop onto itself
+    if (targetItem.children && targetItem.children.includes(draggedItem)) return; // Already inside
+
+
+    // Remove the dragged item from its original position
+    const index = parentFolder.children.indexOf(draggedItem);
+    if (index !== -1) {
+        parentFolder.children.splice(index, 1);
+    }
+
+    // Add the dragged item to the target location (folder)
+    if (targetItem.type === 'folder') {
+        targetItem.children.push(draggedItem); // If the target is a folder, move item into it
+    } else {
+        parentFolder.children.push(draggedItem); // If target is a file, move it at the same level
+    }
+}
+
+export function sortCurrentFolder() {
+    const folder = getCurrentFolder();
+
+    folder.children.sort((a, b) => {
+        // First: folders before files
+        if (a.type === "folder" && b.type === "file") return -1;
+        if (a.type === "file" && b.type === "folder") return 1;
+
+        // Second: alphabetical inside each group
+        return a.name.localeCompare(b.name);
+    });
+}
+
+
+================================================================================
+# File: src\ui\logPanel.js
+================================================================================
+// src/ui/logPanel.js
+import { workoutLogs, logState, saveLogs } from "../state.js";
+import { files } from "../state.js";
+
+/* ---------- Date helpers ---------- */
+function dateKey(date) {
+  return date.toISOString().split("T")[0];
+}
+
+function prettyDate(date) {
+  return date.toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+/* ---------- Debounced autosave + status ---------- */
+let saveTimer = null;
+let saveState = "saved"; // "saved" | "saving"
+
+function setSaveState(next) {
+  saveState = next;
+  const el = document.querySelector("#logSaveState");
+  if (el) el.textContent = saveState === "saving" ? "Saving…" : "Saved";
+}
+
+function requestSave() {
+  setSaveState("saving");
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveLogs();
+    setSaveState("saved");
+  }, 300);
+}
+
+/* ---------- Undo toast ---------- */
+let undoTimer = null;
+let undoFn = null;
+
+function showUndoToast(message, onUndo) {
+  // cancel previous toast
+  if (undoTimer) clearTimeout(undoTimer);
+  undoFn = onUndo;
+
+  // remove existing
+  document.querySelector(".log-toast")?.remove();
+
+  const root = document.getElementById("bottomAppContainer");
+  if (!root) return;
+
+  const toast = document.createElement("div");
+  toast.className = "log-toast";
+  toast.innerHTML = `
+    <div class="msg">${message}</div>
+    <div class="actions">
+      <button class="undo">Undo</button>
+    </div>
+  `;
+
+  toast.querySelector(".undo").onclick = () => {
+    if (undoTimer) clearTimeout(undoTimer);
+    try {
+      undoFn?.();
+    } finally {
+      undoFn = null;
+      toast.remove();
+    }
+  };
+
+  root.appendChild(toast);
+
+  // auto-dismiss after 5s
+  undoTimer = setTimeout(() => {
+    toast.remove();
+    undoFn = null;
+  }, 5000);
+}
+
+/* ---------- Navigation ---------- */
+function shiftDays(n) {
+  logState.currentDate.setDate(logState.currentDate.getDate() + n);
+  saveLogs(); // persist current date immediately
+  renderLogPanel();
+}
+
+function goToToday() {
+  logState.currentDate = new Date();
+  saveLogs();
+  renderLogPanel();
+}
+
+function goToLastSameWorkout() {
+  const todayKey = dateKey(logState.currentDate);
+  const currentLog = workoutLogs[todayKey];
+  if (!currentLog) return alert("No workout today to match.");
+
+  const entries = Object.entries(workoutLogs)
+    .filter(([k, v]) => k < todayKey && v?.workoutName === currentLog.workoutName)
+    .sort((a, b) => b[0].localeCompare(a[0]));
+
+  if (entries.length) {
+    logState.currentDate = new Date(entries[0][0]);
+    saveLogs();
+    renderLogPanel();
+  } else {
+    alert("No previous matching workout found.");
+  }
+}
+
+/* ---------- Workout lookup ---------- */
+function getAllWorkouts() {
+  const result = [];
+  function walk(folder) {
+    folder.children?.forEach((child) => {
+      if (child.type === "file") result.push(child);
+      if (child.type === "folder") walk(child);
+    });
+  }
+  walk(files);
+  return result;
+}
+
+/* ---------- Log creation (keeps headers visible) ---------- */
+function workoutToLogItems(workout) {
+  const items = [];
+
+  (workout.exercises || []).forEach((item) => {
+    if (item.type === "Header") {
+      items.push({ type: "Header", name: item.name });
+      (item.children || []).forEach((ch) => {
+        if (ch.type === "Exercise") {
+          items.push({
+            type: "Exercise",
+            name: ch.name,
+            sets: (ch.sets || [{}, {}, {}]).map(() => ({
+              weight: "",
+              reps: "",
+              seconds: "",
+              notes: "",
+            })),
+          });
+        }
+      });
+    }
+
+    if (item.type === "Exercise") {
+      items.push({
+        type: "Exercise",
+        name: item.name,
+        sets: (item.sets || [{}, {}, {}]).map(() => ({
+          weight: "",
+          reps: "",
+          seconds: "",
+          notes: "",
+        })),
+      });
+    }
+  });
+
+  return items;
+}
+
+function createLogFromWorkout(workout) {
+  return {
+    workoutName: workout.name,
+    items: workoutToLogItems(workout),
+  };
+}
+
+// Back-compat: older logs stored `exercises: [...]`
+function normalizeLog(log) {
+  if (!log) return null;
+  if (Array.isArray(log.items)) return log;
+
+  if (Array.isArray(log.exercises)) {
+    return {
+      workoutName: log.workoutName || "Workout",
+      items: log.exercises.map((ex) => ({
+        type: "Exercise",
+        name: ex.name,
+        sets: Array.isArray(ex.sets) ? ex.sets : [],
+      })),
+    };
+  }
+  return log;
+}
+
+/* ---------- Render ---------- */
+export function renderLogPanel() {
+  const root = document.getElementById("bottomAppContainer");
+  root.innerHTML = "";
+
+  const key = dateKey(logState.currentDate);
+  const rawLog = workoutLogs[key];
+  const log = normalizeLog(rawLog);
+
+  // Shell header
+  const shellHeader = document.createElement("div");
+  shellHeader.className = "log-shell-header";
+  shellHeader.innerHTML = `
+    <div class="log-shell-title">
+      <h3>Workout Log</h3>
+      <span id="logSaveState" class="log-save-state">${saveState === "saving" ? "Saving…" : "Saved"}</span>
+    </div>
+  `;
+  root.appendChild(shellHeader);
+
+  // Navigation header
+  const header = document.createElement("div");
+  header.className = "log-header";
+  header.innerHTML = `
+    <button class="rp-btn rp-btn-ghost" data-action="week-back">◀◀</button>
+    <button class="rp-btn rp-btn-ghost" data-action="day-back">◀</button>
+    <strong>${prettyDate(logState.currentDate)}</strong>
+    <button class="rp-btn rp-btn-ghost" data-action="day-forward">▶</button>
+    <button class="rp-btn rp-btn-ghost" data-action="week-forward">▶▶</button>
+
+    <span class="log-header-spacer"></span>
+
+    <button class="rp-btn" data-action="today">Today</button>
+    <button class="rp-btn rp-btn-ghost" data-action="last-same">Last same workout</button>
+    <button class="rp-btn rp-btn-danger" data-action="clear-day">Clear day</button>
+  `;
+  root.appendChild(header);
+
+  // Controls row
+  const controls = document.createElement("div");
+  controls.className = "log-controls";
+
+  const workoutSelect = document.createElement("select");
+  workoutSelect.className = "rp-input log-select";
+  workoutSelect.innerHTML = `<option value="">Load workout…</option>`;
+
+  getAllWorkouts().forEach((w) => {
+    const opt = document.createElement("option");
+    opt.value = w.name;
+    opt.textContent = w.name;
+    workoutSelect.appendChild(opt);
+  });
+
+  workoutSelect.onchange = () => {
+    const workout = getAllWorkouts().find((w) => w.name === workoutSelect.value);
+    if (!workout) return;
+
+    workoutLogs[key] = createLogFromWorkout(workout);
+    requestSave();
+    renderLogPanel();
+  };
+
+  const exportBtn = document.createElement("button");
+  exportBtn.className = "rp-btn rp-btn-ghost";
+  exportBtn.textContent = "Export this day (JSON)";
+  exportBtn.onclick = () => {
+    const blob = new Blob([JSON.stringify({ date: key, log: workoutLogs[key] || null }, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `workout-log-${key}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  controls.appendChild(workoutSelect);
+  controls.appendChild(exportBtn);
+  root.appendChild(controls);
+
+  // Body
+  const body = document.createElement("div");
+  body.className = "log-body";
+  root.appendChild(body);
+
+  if (!log) {
+    body.innerHTML = `
+      <div class="log-empty">
+        <em>No workout logged for this day.</em>
+        <div class="log-empty-hint">Use “Load workout…” to generate a log from one of your templates.</div>
+      </div>
+    `;
+  } else {
+    // Single-workout-per-day: show as plain heading (not a "card")
+    const title = document.createElement("div");
+    title.className = "log-workout-title";
+    title.innerHTML = `<h4>${log.workoutName}</h4>`;
+    body.appendChild(title);
+
+    // Render items (Headers + Exercises)
+    log.items.forEach((it, itemIndex) => {
+      if (it.type === "Header") {
+        const h = document.createElement("div");
+        h.className = "log-section-header";
+        h.innerHTML = `<span>${it.name}</span>`;
+        body.appendChild(h);
+        return;
+      }
+
+      if (it.type !== "Exercise") return;
+
+      const ex = it;
+
+      const card = document.createElement("div");
+      card.className = "log-exercise-card";
+
+      const top = document.createElement("div");
+      top.className = "log-exercise-top";
+      top.innerHTML = `
+        <div class="log-exercise-name">
+          <strong>${ex.name || "Exercise"}</strong>
+          <span class="log-exercise-sub">Track your sets below</span>
+        </div>
+        <div class="log-exercise-actions">
+          <button class="rp-btn rp-btn-ghost" data-action="add-set" data-item="${itemIndex}">+ Set</button>
+          <button class="rp-btn rp-btn-danger" data-action="remove-ex" data-item="${itemIndex}">Remove</button>
+        </div>
+      `;
+      card.appendChild(top);
+
+      const table = document.createElement("div");
+      table.className = "log-sets";
+
+      const head = document.createElement("div");
+      head.className = "log-set-row log-set-head";
+      head.innerHTML = `
+        <div>#</div>
+        <div>kg</div>
+        <div>reps</div>
+        <div>seconds</div>
+        <div>notes</div>
+        <div></div>
+      `;
+      table.appendChild(head);
+
+      ex.sets.forEach((set, setIndex) => {
+        const row = document.createElement("div");
+        row.className = "log-set-row";
+
+        const idx = document.createElement("div");
+        idx.className = "log-cell-muted";
+        idx.textContent = String(setIndex + 1);
+
+        const w = document.createElement("input");
+        w.className = "rp-input";
+        w.placeholder = "kg";
+        w.value = set.weight ?? "";
+        w.oninput = () => {
+          set.weight = w.value;
+          requestSave();
+        };
+
+        const r = document.createElement("input");
+        r.className = "rp-input";
+        r.placeholder = "reps";
+        r.value = set.reps ?? "";
+        r.oninput = () => {
+          set.reps = r.value;
+          requestSave();
+        };
+
+        const s = document.createElement("input");
+        s.className = "rp-input";
+        s.placeholder = "sec";
+        s.value = set.seconds ?? "";
+        s.oninput = () => {
+          set.seconds = s.value;
+          requestSave();
+        };
+
+        const n = document.createElement("input");
+        n.className = "rp-input";
+        n.placeholder = "notes";
+        n.value = set.notes ?? "";
+        n.oninput = () => {
+          set.notes = n.value;
+          requestSave();
+        };
+
+        const del = document.createElement("button");
+        // your compact “×” button class
+        del.className = "rp-btn-smaller";
+        del.textContent = "×";
+        del.title = "Delete set";
+        del.onclick = () => {
+          const removedSet = ex.sets.splice(setIndex, 1)[0];
+          requestSave();
+          renderLogPanel();
+
+          showUndoToast("Set deleted.", () => {
+            // re-read current log (in case date changed) and re-insert safely
+            const curr = normalizeLog(workoutLogs[key]);
+            if (!curr?.items?.[itemIndex] || curr.items[itemIndex].type !== "Exercise") return;
+            curr.items[itemIndex].sets.splice(setIndex, 0, removedSet);
+            workoutLogs[key] = curr;
+            requestSave();
+            renderLogPanel();
+          });
+        };
+
+        row.appendChild(idx);
+        row.appendChild(w);
+        row.appendChild(r);
+        row.appendChild(s);
+        row.appendChild(n);
+        row.appendChild(del);
+
+        table.appendChild(row);
+      });
+
+      card.appendChild(table);
+      body.appendChild(card);
+    });
+  }
+
+  // Button actions (nav + clear + add/remove)
+  root.querySelectorAll("button[data-action]").forEach((btn) => {
+    btn.onclick = () => {
+      const action = btn.dataset.action;
+
+      switch (action) {
+        case "day-back":
+          shiftDays(-1);
+          break;
+        case "day-forward":
+          shiftDays(1);
+          break;
+        case "week-back":
+          shiftDays(-7);
+          break;
+        case "week-forward":
+          shiftDays(7);
+          break;
+        case "today":
+          goToToday();
+          break;
+        case "last-same":
+          goToLastSameWorkout();
+          break;
+
+        case "clear-day": {
+          const prev = workoutLogs[key];
+          if (!prev) return;
+
+          delete workoutLogs[key];
+          requestSave();
+          renderLogPanel();
+
+          showUndoToast("Day cleared.", () => {
+            workoutLogs[key] = prev;
+            requestSave();
+            renderLogPanel();
+          });
+          break;
+        }
+
+        case "add-set": {
+          const itemIndex = Number(btn.dataset.item);
+          const logObj = normalizeLog(workoutLogs[key]);
+          if (!logObj?.items?.[itemIndex] || logObj.items[itemIndex].type !== "Exercise") return;
+
+          logObj.items[itemIndex].sets.push({ weight: "", reps: "", seconds: "", notes: "" });
+          workoutLogs[key] = logObj;
+
+          requestSave();
+          renderLogPanel();
+          break;
+        }
+
+        case "remove-ex": {
+          const itemIndex = Number(btn.dataset.item);
+          const logObj = normalizeLog(workoutLogs[key]);
+          if (!logObj?.items?.[itemIndex] || logObj.items[itemIndex].type !== "Exercise") return;
+
+          const removed = logObj.items.splice(itemIndex, 1)[0];
+          workoutLogs[key] = logObj;
+
+          requestSave();
+          renderLogPanel();
+
+          showUndoToast("Exercise removed.", () => {
+            const curr = normalizeLog(workoutLogs[key]);
+            if (!curr?.items) return;
+            curr.items.splice(itemIndex, 0, removed);
+            workoutLogs[key] = curr;
+
+            requestSave();
+            renderLogPanel();
+          });
+          break;
+        }
+      }
+    };
+  });
+}
+
+
+
+================================================================================
+# File: src\ui\render.js
+================================================================================
+// src/ui/render.js
+import { files, constants } from "../state.js";
+import {
+    getChildFiles,
+    getCurrentFolder,
+    downloadItem,
+    deleteItem,
+    renameFolderOrFile,
+    getItemByName,
+    moveItem
+} from "./explorer.js";
+
+import { renderWorkoutEditor } from "./rightPanel.js";
+
+export function renderExplorer() {
+    const folder = getCurrentFolder();
+    constants.currentPath.textContent = constants.directoryPath.join("/") || "/";
+
+    // Reset list
+    constants.workoutList.innerHTML = "";
+
+    // Neutral drag zone to prevent red 🚫 flicker
+    constants.workoutList.addEventListener("dragenter", e => e.preventDefault());
+    constants.workoutList.addEventListener("dragover", e => e.preventDefault());
+    constants.workoutList.addEventListener("drop", e => e.preventDefault());
+
+    if (!folder.children.length) {
+        const msg = document.createElement("div");
+        msg.textContent = "(empty folder)";
+        msg.style.color = "#777";
+        msg.style.fontStyle = "italic";
+        constants.workoutList.appendChild(msg);
+        return;
+    }
+
+    const workoutList = constants.workoutList;
+
+    const upDropZone = document.createElement('div');
+    upDropZone.textContent = "📤 Move up a folder";
+    upDropZone.style.padding = "6px";
+    upDropZone.style.textAlign = "center";
+    upDropZone.style.color = "#555";
+    upDropZone.style.fontStyle = "italic";
+    upDropZone.style.borderBottom = "1px solid #ddd";
+    upDropZone.style.cursor = "pointer";
+    workoutList.prepend(upDropZone);
+
+    upDropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        upDropZone.style.background = "#e8f3ff";
+    });
+
+    upDropZone.addEventListener("dragleave", () => {
+        upDropZone.style.background = "";
+    });
+
+    upDropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        upDropZone.style.background = "";
+
+        const path = JSON.parse(e.dataTransfer.getData("text/plain"));
+        if (!path) return;
+
+        let draggedItemParent = files;
+        for (let i = 0; i < path.length - 1; i++) {
+            draggedItemParent = draggedItemParent.children.find(
+                c => c.name === path[i] && c.type === "folder"
+            );
+        }
+
+        const draggedItem = draggedItemParent.children.find(
+            c => c.name === path[path.length - 1]
+        );
+
+        if (!draggedItem) return;
+
+        // Remove from current folder
+        const index = draggedItemParent.children.indexOf(draggedItem);
+        if (index !== -1) draggedItemParent.children.splice(index, 1);
+
+        // Add to parent folder (or root)
+        if (constants.directoryPath.length > 0) {
+            let folder = files;
+            for (let i = 0; i < constants.directoryPath.length - 1; i++) {
+                folder = folder.children.find(c => c.name === constants.directoryPath[i] && c.type === "folder");
+            }
+            folder.children.push(draggedItem);
+        } else {
+            files.children.push(draggedItem);
+        }
+
+        renderExplorer();
+    });
+
+
+    folder.children.forEach((child) => {
+        const row = document.createElement("div");
+        row.classList.add("file-item-row");
+
+        const nameBtn = document.createElement("button");
+        nameBtn.classList.add("file-item");
+        nameBtn.textContent =
+            (child.type === "folder" ? "📁 " : "📄 ") + child.name;
+
+        // Make draggable
+        nameBtn.setAttribute("draggable", "true");
+
+        nameBtn.addEventListener("dragstart", (e) => {
+            const path = [...constants.directoryPath, child.name];
+            e.dataTransfer.setData("text/plain", JSON.stringify(path));
+        });
+
+        // Block flicker over file/folder items
+        nameBtn.addEventListener("dragenter", e => e.preventDefault());
+        nameBtn.addEventListener("dragover", e => e.preventDefault());
+        nameBtn.addEventListener("drop", e => e.preventDefault());
+        
+        // If this is a folder, allow dropping INTO it
+        if (child.type === "folder") {
+
+            nameBtn.addEventListener("dragover", (e) => {
+                e.preventDefault();
+                nameBtn.style.background = "rgba(0, 255, 100, 0.18)";
+            });
+
+            nameBtn.addEventListener("dragleave", () => {
+                nameBtn.style.background = "";
+            });
+
+            nameBtn.addEventListener("drop", (e) => {
+                e.preventDefault();
+                nameBtn.style.background = "";
+
+                const path = JSON.parse(e.dataTransfer.getData("text/plain"));
+                if (!path) return;
+
+                // Get dragged item from path
+                let draggedItemParent = files;
+                for (let i = 0; i < path.length - 1; i++) {
+                    draggedItemParent = draggedItemParent.children.find(
+                        c => c.name === path[i] && c.type === "folder"
+                    );
+                }
+
+                const draggedItem = draggedItemParent.children.find(
+                    c => c.name === path[path.length - 1]
+                );
+
+                if (!draggedItem) return;
+
+                moveItem(draggedItem, child);
+                renderExplorer();
+            });
+        }
+
+        // Right click context menu
+        nameBtn.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+            showContextMenu(e, child);
+        });
+
+        // Double click: enter folder or open file
+        nameBtn.addEventListener("dblclick", () => {
+            if (child.type === "folder") {
+                constants.directoryPath.push(child.name);
+                renderExplorer();
+            } else {
+                openFile(child);
+            }
+        });
+
+        row.appendChild(nameBtn);
+        constants.workoutList.appendChild(row);
+    });
+}
+
+export function renderAll() {
+    renderExplorer();
+}
+
+// keep the rest of showContextMenu and helpers as before
+function showContextMenu(e, file) {
+    const currentFolder = getCurrentFolder();
+    const contextMenu = document.getElementById('contextMenu');
+    contextMenu.style.top = `${e.pageY}px`;
+    contextMenu.style.left = `${e.pageX}px`;
+    contextMenu.style.display = 'block';
+
+    const renameButton = document.getElementById('renameFile');
+    const downloadButton = document.getElementById('downloadFile');
+    const deleteButton = document.getElementById('deleteFile');
+
+    renameButton.onclick = () => {
+        const newName = prompt("Enter new name:", file.name);
+        if (newName && newName !== file.name) {
+            renameFolderOrFile(file.name, newName);
+        }
+        contextMenu.style.display = 'none';
+    };
+
+    downloadButton.onclick = () => {
+        downloadItem(file);
+        contextMenu.style.display = 'none';
+    };
+
+    deleteButton.onclick = () => {
+        const confirmation = confirm("Are you sure you want to delete this item?");
+        if (confirmation) {
+            deleteItem(file);
+            renderExplorer();
+        }
+        contextMenu.style.display = 'none';
+    };
+}
+
+document.addEventListener('click', () => {
+    const cm = document.getElementById('contextMenu');
+    if (cm) cm.style.display = 'none';
+});
+
+export function openFile(fileObj) {
+    // upgrade older format
+    if (!fileObj.exercises) {
+        fileObj.exercises = fileObj.data || [];
+        delete fileObj.data;
+    }
+
+    constants.openedFile = fileObj;
+    renderWorkoutEditor(fileObj);
+}
+
+
+// When a workout is renamed via the rightPanel, re-render explorer to update names
+document.addEventListener("workout-renamed", () => {
+    renderExplorer();
+});
+
+import { saveAll, loadAll, getAppData, setAppData } from "../state.js";
+import { renderLogPanel } from "./logPanel.js";
+// also rerender your top app UI after import (whatever your function is)
+
+export function exportAllData() {
+  const payload = {
+    app: "FitnessTracker",
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    data: getAppData(),
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `fitness-tracker-backup-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function importAllDataFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file."));
+    reader.onload = () => {
+      try {
+        const payload = JSON.parse(String(reader.result));
+
+        if (payload?.app !== "FitnessTracker" || !payload?.data) {
+          throw new Error("Not a valid FitnessTracker backup file.");
+        }
+
+        // optional: check schemaVersion and migrate if needed
+
+        setAppData(payload.data);
+        saveAll();
+
+        // rerender both apps
+        renderLogPanel();
+        // call your top-app render function here too:
+        // renderTopApp();
+
+        resolve(true);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    reader.readAsText(file);
+  });
+}
+
+export function promptImportAll() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "application/json";
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      await importAllDataFromFile(file);
+      alert("Import complete!");
+    } catch (e) {
+      alert(`Import failed: ${e.message || e}`);
+    }
+  };
+  input.click();
+}
+
+
+
+================================================================================
+# File: src\ui\rightPanel.js
+================================================================================
+// src/ui/rightPanel.js
+import { constants } from "../state.js";
+import { exerciseCategories } from "../data/exerciseCategories.js";
+import { exerciseHistory, rememberExercise } from "../data/exerciseHistory.js";
+
+/* -----------------------------
+   Utilities and UID generation
+   ----------------------------- */
+function generateUID() {
+  // simple unique id generator
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function ensureUID(item) {
+  if (!item.__uid) item.__uid = generateUID();
+}
+
+/* ---------- Factories ---------- */
+
+function createEmptyExerciseOrHeader(isExercise) {
+  if (isExercise) {
+    return {
+      __uid: generateUID(),
+      type: "Exercise",
+      name: "New Exercise",
+      setType: "straight",
+      rest: 90,
+      notes: "",
+      sets: [{ weight: "", reps: 8, seconds: "", notes: "" }]
+    };
+  } else {
+    return {
+      __uid: generateUID(),
+      type: "Header",
+      name: "New Header",
+      children: []
+    };
+  }
+}
+
+function createEmptySetForType(type) {
+  if (type === "timed") {
+    return { seconds: 60, reps: "", weight: "", notes: "" };
+  }
+  return { weight: "", reps: "", seconds: "", notes: "" };
+}
+
+/* ---------- DOM helper (keeps your existing helper) ---------- */
+function makeEl(tag, attrs = {}, children = []) {
+  const el = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.substr(2).toLowerCase(), v);
+    else el.setAttribute(k, v);
+  });
+  children.forEach(c => el.appendChild(c));
+  return el;
+}
+
+/* ---------- Render helpers (sets/cards) ---------- */
+
+function renderSetRow(ex, set, setIndex, fileObj, parentHeader = null) {
+  const row = makeEl("div", { class: "rp-set-row" });
+  row.classList.add("rp-set-row");
+  // Index
+  row.appendChild(makeEl("div", { class: "rp-cell rp-cell-index", text: String(setIndex + 1) }));
+
+  // Weight
+  const w = makeEl("input", { class: "rp-input rp-weight", type: "text", value: set.weight ?? "" });
+  w.addEventListener("input", () => set.weight = w.value);
+  row.appendChild(makeEl("div", { class: "rp-cell" }, [w]));
+
+  // %1RM
+  const p = makeEl("input", { class: "rp-input rp-percent", type: "text", placeholder: "%1RM", value: set.percent1RM ?? "" });
+  p.addEventListener("input", () => set.percent1RM = p.value);
+  row.appendChild(makeEl("div", { class: "rp-cell" }, [p]));
+
+  // Reps
+  const reps = makeEl("input", { class: "rp-input rp-reps", type: "number", min: "0", value: set.reps ?? "" });
+  reps.addEventListener("input", () => set.reps = reps.value === "" ? "" : Number(reps.value));
+  row.appendChild(makeEl("div", { class: "rp-cell" }, [reps]));
+
+  // Seconds
+  const secs = makeEl("input", { class: "rp-input rp-seconds", type: "number", min: "0", value: set.seconds ?? "" });
+  secs.addEventListener("input", () => set.seconds = secs.value === "" ? "" : Number(secs.value));
+  row.appendChild(makeEl("div", { class: "rp-cell" }, [secs]));
+
+  // Notes
+  const note = makeEl("input", { class: "rp-input rp-notes", type: "text", value: set.notes ?? "" });
+  note.addEventListener("input", () => set.notes = note.value);
+  row.appendChild(makeEl("div", { class: "rp-cell rp-notes-cell" }, [note]));
+
+  // Remove button
+  const removeBtn = makeEl("button", { class: "rp-btn rp-btn-small rp-btn-danger", text: "×" });
+  removeBtn.addEventListener("click", () => {
+    ex.sets.splice(setIndex, 1);
+    renderWorkoutEditor(fileObj);
+  });
+  row.appendChild(makeEl("div", { class: "rp-cell rp-cell-actions" }, [removeBtn]));
+
+  return row;
+}
+
+function renderSetTable(ex, fileObj) {
+  const wrapper = makeEl("div", { class: "rp-sets-wrapper" });
+  const header = makeEl("div", { class: "rp-set-row rp-set-header" });
+
+  ["#", "Weight", "%1RM", "Reps", "Seconds", "Notes", ""].forEach((title) => {
+    header.appendChild(makeEl("div", { class: "rp-cell", text: title }));
+  });
+  wrapper.appendChild(header);
+
+  (ex.sets || []).forEach((set, idx) => wrapper.appendChild(renderSetRow(ex, set, idx, fileObj)));
+
+  const footer = makeEl("div", { class: "rp-sets-footer" });
+  const addBtn = makeEl("button", { class: "rp-btn", text: "+ Add Set" });
+  addBtn.addEventListener("click", () => {
+    ex.sets = ex.sets || [];
+    ex.sets.push(createEmptySetForType(ex.setType));
+    renderWorkoutEditor(fileObj);
+  });
+  footer.appendChild(addBtn);
+
+  const clearBtn = makeEl("button", { class: "rp-btn rp-btn-ghost", text: "Clear sets" });
+  clearBtn.addEventListener("click", () => {
+    if (!confirm("Clear all sets for this exercise?")) return;
+    ex.sets = [];
+    renderWorkoutEditor(fileObj);
+  });
+  footer.appendChild(clearBtn);
+
+  wrapper.appendChild(footer);
+  return wrapper;
+}
+
+/* ---------- Card Rendering: accepts parentHeader optional ---------- */
+
+function renderCard(fileObj, ex, exIndex, parentHeader = null) {
+  // ensure uid
+  ensureUID(ex);
+
+  if (ex.type === 'Exercise') {
+    return renderExerciseCard(fileObj, ex, exIndex, parentHeader);
+  } else {
+    return renderHeaderCard(fileObj, ex, exIndex, parentHeader);
+  }
+}
+
+function renderExerciseCard(fileObj, ex, exIndex, parentHeader = null) {
+  const card = makeEl("div", { class: "exercise-card", draggable: "false" });
+  card.classList.add("draggable-exercise");
+  card.dataset.uid = ex.__uid;
+  card.dataset.type = "Exercise";
+  if (parentHeader) card.dataset.parentUid = parentHeader.__uid;
+
+  // header (title + controls)
+  const header = makeEl("div", { class: "exercise-card-header" });
+
+  const titleWrap = makeEl("div", { class: "exercise-title-wrap" });
+
+  // drag handle
+  const dragHandle = makeEl("div", { class: "drag-handle", text: "⠿" });
+  titleWrap.prepend(dragHandle);
+
+  const toggle = makeEl("button", { class: "rp-btn rp-btn-toggle", text: "▾" });
+
+  // name search & select
+  const nameArea = makeEl("div", { class: "rp-exercise-name-area" });
+  const searchInput = makeEl("input", {
+    class: "rp-input rp-exercise-search",
+    placeholder: "Search exercises...",
+    value: ex.name || ""
+  });
+
+  const select = makeEl("select", { class: "rp-input rp-exercise-select" });
+  select.appendChild(new Option("-- Choose Exercise --", ""));
+
+  const addGroup = (label, arr) => {
+    const group = makeEl("optgroup", { label });
+    arr.forEach(exName => {
+      const opt = new Option(exName, exName);
+      group.appendChild(opt);
+    });
+    select.appendChild(group);
+  };
+
+  if (exerciseHistory.size > 0) addGroup("Recently Used", [...exerciseHistory]);
+  Object.entries(exerciseCategories).forEach(([category, items]) => addGroup(category, items));
+
+  select.addEventListener("change", () => {
+    const val = select.value;
+    if (val) {
+      ex.name = val;
+      searchInput.value = val;
+      rememberExercise(val);
+    }
+  });
+
+  searchInput.addEventListener("input", () => {
+    const query = searchInput.value.toLowerCase();
+    ex.name = searchInput.value;
+    for (let i = 0; i < select.options.length; i++) {
+      const opt = select.options[i];
+      if (!opt.value) continue;
+      opt.hidden = !opt.text.toLowerCase().includes(query);
+    }
+  });
+
+  nameArea.appendChild(toggle);
+  nameArea.appendChild(searchInput);
+  nameArea.appendChild(select);
+
+  titleWrap.appendChild(nameArea);
+  header.appendChild(titleWrap);
+
+  // header controls (duplicate / remove)
+  const headerControls = makeEl("div", { class: "exercise-card-controls" });
+  const dupBtn = makeEl("button", { class: "rp-btn rp-btn-duplicate", text: "Duplicate" });
+  dupBtn.addEventListener("click", () => {
+    const clone = JSON.parse(JSON.stringify(ex));
+    clone.__uid = generateUID();
+    clone.name = clone.name + " (copy)";
+    // insert after current location: if in header push into header.children, else root
+    if (parentHeader) {
+      parentHeader.children.splice(exIndex + 1, 0, clone);
+    } else {
+      fileObj.exercises.splice(exIndex + 1, 0, clone);
+    }
+    renderWorkoutEditor(fileObj);
+  });
+  headerControls.appendChild(dupBtn);
+
+  const removeBtn = makeEl("button", { class: "rp-btn rp-btn-danger", text: "Remove" });
+  removeBtn.addEventListener("click", () => {
+    if (!confirm(`Remove exercise "${ex.name}"?`)) return;
+    if (parentHeader) {
+      parentHeader.children.splice(exIndex, 1);
+    } else {
+      fileObj.exercises.splice(exIndex, 1);
+    }
+    renderWorkoutEditor(fileObj);
+  });
+  headerControls.appendChild(removeBtn);
+
+  header.appendChild(headerControls);
+  card.appendChild(header);
+
+  // content (sets)
+  const content = makeEl("div", { class: "exercise-card-content" });
+  content.appendChild(renderSetTable(ex, fileObj));
+  let collapsed = false;
+  toggle.addEventListener("click", () => {
+    collapsed = !collapsed;
+    content.style.display = collapsed ? "none" : "block";
+    toggle.textContent = collapsed ? "▸" : "▾";
+  });
+
+  card.appendChild(content);
+
+  return card;
+}
+
+function renderHeaderCard(fileObj, ex, exIndex, parentHeader = null) {
+  // header cannot be nested in this implementation (but could be extended)
+  const card = makeEl("div", { class: "header-card", draggable: "false" });
+  card.classList.add("draggable-header");
+  card.dataset.uid = ex.__uid;
+  card.dataset.type = "Header";
+
+  const header = makeEl("div", { class: "header-card-header" });
+
+  const titleWrap = makeEl("div", { class: "exercise-title-wrap" });
+
+  // drag handle for header (moves header + children)
+  const dragHandle = makeEl("div", { class: "drag-handle", text: "⠿" });
+  titleWrap.prepend(dragHandle);
+
+  const nameInput = makeEl("input", { class: "rp-input rp-exercise-name", value: ex.name || "", placeholder: "Header name" });
+  nameInput.addEventListener("input", () => ex.name = nameInput.value);
+  titleWrap.appendChild(nameInput);
+
+  header.appendChild(titleWrap);
+
+  // header-level controls (duplicate, add-child, remove)
+  const headerControls = makeEl("div", { class: "exercise-card-controls" });
+
+  const addChildBtn = makeEl("button", { class: "rp-btn rp-btn-header-add", text: "+ Add Exercise" });
+
+  addChildBtn.addEventListener("click", () => {
+    const newEx = createEmptyExerciseOrHeader(true);
+    ex.children = ex.children || [];
+    ex.children.push(newEx);
+    renderWorkoutEditor(fileObj);
+  });
+  headerControls.appendChild(addChildBtn);
+
+  const dupBtn = makeEl("button", { class: "rp-btn rp-btn-duplicate", text: "Duplicate" });
+  dupBtn.addEventListener("click", () => {
+    const clone = JSON.parse(JSON.stringify(ex));
+    clone.__uid = generateUID();
+    // regenerate UIDs for children
+    clone.children = (clone.children || []).map(c => { c.__uid = generateUID(); return c; });
+    fileObj.exercises.splice(exIndex + 1, 0, clone);
+    renderWorkoutEditor(fileObj);
+  });
+  headerControls.appendChild(dupBtn);
+
+  const removeBtn = makeEl("button", { class: "rp-btn rp-btn-danger", text: "Remove" });
+  removeBtn.addEventListener("click", () => {
+    if (!confirm(`Remove header "${ex.name}" and its children?`)) return;
+    fileObj.exercises.splice(exIndex, 1);
+    renderWorkoutEditor(fileObj);
+  });
+  headerControls.appendChild(removeBtn);
+
+  header.appendChild(headerControls);
+  card.appendChild(header);
+
+  // children wrapper (collapsible)
+  const childWrapper = makeEl("div", { class: "header-children" });
+  childWrapper.dataset.containerFor = ex.__uid;
+  // for collapse animation we put CSS to transition max-height
+  const collapseToggle = makeEl("button", { class: "rp-btn rp-btn-toggle", text: "▾" });
+  let collapsed = false;
+  collapseToggle.addEventListener("click", () => {
+    collapsed = !collapsed;
+    childWrapper.style.maxHeight = collapsed ? "0px" : `${childWrapper.scrollHeight}px`;
+    collapseToggle.textContent = collapsed ? "▸" : "▾";
+  });
+
+  titleWrap.appendChild(dragHandle);
+  titleWrap.appendChild(collapseToggle);
+  titleWrap.appendChild(nameInput);
+
+
+  // render children inside wrapper (done by caller)
+  card.appendChild(childWrapper);
+
+  return card;
+}
+
+/* ---------- TOP-LEVEL RENDER ---------- */
+
+export function renderWorkoutEditor(fileObj) {
+  console.log("assasasa");
+  // ensure exercises array exists
+  if (!fileObj.exercises) fileObj.exercises = [];
+
+  // ensure each item has uid & each header's children have uid
+  fileObj.exercises.forEach(item => {
+    ensureUID(item);
+    if (item.type === "Header" && Array.isArray(item.children)) {
+      item.children.forEach(child => ensureUID(child));
+    } else if (item.type === "Header" && !Array.isArray(item.children)) {
+      item.children = [];
+    }
+  });
+
+  const container = constants.rightBox;
+  container.innerHTML = "";
+
+  // header area (title, save/export/rename)
+  const header = makeEl("div", { class: "rp-header" });
+  header.classList.add("rp-header");
+  header.appendChild(makeEl("h2", { text: fileObj.name || "Workout" }));
+
+  const headerControls = makeEl("div", { class: "rp-header-controls" });
+
+  const renameBtn = makeEl("button", { class: "rp-btn rp-btn-ghost", text: "Rename Workout" });
+  renameBtn.addEventListener("click", () => {
+    const newName = prompt("New workout name:", fileObj.name || "");
+    if (newName) {
+      fileObj.name = newName;
+      header.querySelector("h2").textContent = newName;
+      const evt = new CustomEvent("workout-renamed", { detail: { name: newName } });
+      document.dispatchEvent(evt);
+    }
+  });
+  headerControls.appendChild(renameBtn);
+
+  const exportBtn = makeEl("button", { class: "rp-btn", text: "Export JSON" });
+  exportBtn.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(fileObj, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (fileObj.name || "workout") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+  headerControls.appendChild(exportBtn);
+
+  header.appendChild(headerControls);
+  container.appendChild(header);
+
+  // Add Exercise / Header buttons (root-level)
+  const addExerciseRow = makeEl("div", { class: "rp-add-exercise-row" });
+  const addExerciseBtn = makeEl("button", { class: "rp-btn rp-btn-primary", text: "+ Add Exercise" });
+  addExerciseBtn.addEventListener("click", () => {
+    fileObj.exercises.push(createEmptyExerciseOrHeader(true));
+    renderWorkoutEditor(fileObj);
+  });
+  addExerciseRow.appendChild(addExerciseBtn);
+
+  const addHeaderBtn = makeEl("button", { class: "rp-btn rp-btn-primary", text: "+ Add Header" });
+  addHeaderBtn.addEventListener("click", () => {
+    fileObj.exercises.push(createEmptyExerciseOrHeader(false));
+    renderWorkoutEditor(fileObj);
+  });
+  addExerciseRow.appendChild(addHeaderBtn);
+
+  const pasteBtn = makeEl("button", { class: "rp-btn rp-btn-ghost", text: "Paste/Import JSON" });
+  pasteBtn.addEventListener("click", async () => {
+    const raw = prompt("Paste a workout JSON object here:");
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed.name || !Array.isArray(parsed.exercises)) {
+        alert("Invalid workout JSON (needs name and exercises array).");
+        return;
+      }
+      fileObj.name = parsed.name;
+      // ensure uids for imported items
+      parsed.exercises.forEach(it => {
+        if (!it.__uid) it.__uid = generateUID();
+        if (it.type === "Header" && Array.isArray(it.children)) {
+          it.children.forEach(c => { if (!c.__uid) c.__uid = generateUID(); });
+        }
+      });
+      fileObj.exercises = parsed.exercises;
+      renderWorkoutEditor(fileObj);
+      document.dispatchEvent(new CustomEvent("workout-renamed", { detail: { name: parsed.name } }));
+    } catch (err) {
+      alert("JSON parse error: " + err.message);
+    }
+  });
+  addExerciseRow.appendChild(pasteBtn);
+
+  container.appendChild(addExerciseRow);
+
+  // exercises list container
+  const list = makeEl("div", { class: "rp-exercises-list" });
+
+  // map to help render child indices
+  fileObj.exercises.forEach((item, idx) => {
+    // render header or exercise
+    if (item.type === "Header") {
+      const headerCard = renderCard(fileObj, item, idx, null);
+      // the header's child container must be populated with rendered children
+      const childWrapper = headerCard.querySelector(".header-children");
+      // fill children
+      (item.children || []).forEach((child, ci) => {
+        const childCard = renderCard(fileObj, child, ci, item);
+        childWrapper.appendChild(childCard);
+      });
+      list.appendChild(headerCard);
+    } else {
+      const exCard = renderCard(fileObj, item, idx, null);
+      list.appendChild(exCard);
+    }
+  });
+
+  container.appendChild(list);
+
+  // enable drag system after the DOM exists
+  import("./dragExercises.js").then(m => {
+    m.enableExerciseDrag(list, fileObj);
+  });
+}
+
+
+
+================================================================================
+# File: src\ui\topApp.js
+================================================================================
+import { constants } from "../state.js";
+import { getCurrentFolder } from "./explorer.js";
+import { renderTopApp } from "./render.js";
+
+//nicw
+
+
+================================================================================
+# File: style\original.css
+================================================================================
+/* ==========================================================================
+   style.css — Clean Professional (Linear-style)
+   - Modern, minimal, rounded cards
+   - Subtle shadows and crisp blue accents
+   - Polished controls for rp-* components and drag/drop
+   ========================================================================== */
+
+/* -------------------- Typography + Base -------------------- */
+:root{
+  --bg: #f5f7fb;
+  --panel: #ffffff;
+  --muted: #6b7280;
+  --text: #111827;
+  --accent: #0366d6;        /* primary blue */
+  --accent-2: #1e90ff;
+  --border: rgba(15,23,42,0.06);
+  --radius: 12px;
+  --glass: rgba(255,255,255,0.6);
+  --card-shadow: 0 6px 18px rgba(17,24,39,0.06);
+  --card-shadow-strong: 0 12px 30px rgba(17,24,39,0.10);
+  --muted-bg: #f3f6fb;
+  --danger: #dc3545;
+  --success: #16a34a;
+  --ui-gap: 14px;
+}
+
+* { box-sizing: border-box; }
+html,body { height: 100%;  overflow-x: hidden; overflow-y: auto; }
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  line-height: 1.45;
+  padding: 22px;
+  padding-bottom: 22px;
+}
+
+/* -------------------- App Layout -------------------- */
+#topAppContainer {
+  display: flex;
+  gap: 20px;
+  max-width: 1400px;
+  margin: 0 auto;
+  align-items: flex-start;
+  min-height: auto;
+}
+
+/* Left explorer */
+#leftBox {
+  width: 600px;
+  min-width: 260px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  display:flex;
+  flex-direction:column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+/* Right content area */
+#rightBox {
+  flex: 1;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
+  border: 1px solid var(--border);
+  min-height: 60vh;
+  display:flex;
+  flex-direction:column;
+  gap: 18px;
+}
+
+/* Header area */
+#explorerHeader {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+  background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0.4));
+}
+#explorerHeader h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin:0;
+}
+
+/* Action buttons - unified */
+#explorerButtons, .rp-header-controls {
+  display:flex;
+  gap:8px;
+}
+
+/* Primary button */
+button, .rp-btn {
+  font-family: inherit;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  transition: transform .08s ease, box-shadow .12s ease, background .12s ease;
+  box-shadow: none;
+  align-items:center;
+  display:inline-flex;
+  gap:8px;
+}
+button:hover, .rp-btn:hover { transform: translateY(-1px); }
+.rp-btn:active { transform: translateY(0); }
+.rp-btn.rp-btn-primary { background: var(--accent); }
+.rp-btn.rp-btn-danger { background: var(--danger); }
+.rp-btn.rp-btn-ghost { background: transparent; color: var(--text); border: 1px dashed rgba(15,23,42,0.06); }
+
+/* small/secondary buttons */
+.rp-btn-small {
+  padding:6px 8px;
+  font-size: 12px;
+}
+
+.rp-btn-smaller{
+  width: 28px;
+  height: 28px;
+  padding: 0;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 600;
+
+  border-radius: 8px;
+  border: 1px solid rgba(239,68,68,0.35);
+
+  background: rgba(239,68,68,0.08);
+  color: rgb(185,28,28);
+
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+/* Subtle outline/ghost button style for secondary actions */
+.btn-ghost {
+  background: transparent;
+  border: 1px solid rgba(15,23,42,0.04);
+  color: var(--text);
+}
+
+/* Explorer nav */
+#explorerNav {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  border-bottom:1px solid rgba(15,23,42,0.03);
+  background: var(--muted-bg);
+}
+#upDirBtn {
+  background: #fff;
+  border: 1px solid rgba(15,23,42,0.04);
+  padding:6px 10px;
+  border-radius: 8px;
+}
+#currentPath { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Workout list */
+#workoutList {
+  padding: 12px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  overflow:auto;
+  min-height: 220px;
+}
+
+/* file items */
+.file-item {
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--text);
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.file-item:hover { background: rgba(14, 116, 255, 0.06); color: var(--text); transform: translateY(-1px); }
+.file-item.active { background: rgba(14, 116, 255, 0.12); font-weight:600; }
+
+/* file row wrapper for extra controls alignment */
+.file-item-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  position: relative;
+}
+
+/* small control buttons in list */
+.file-action-btn, .dl-btn, .file-delete-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  padding:6px;
+  border-radius:8px;
+}
+.file-action-btn:hover, .dl-btn:hover, .file-delete-btn:hover { background: rgba(15,23,42,0.03); color: var(--accent); }
+
+/* Context menu */
+#contextMenu {
+  position:absolute;
+  background:var(--panel);
+  border:1px solid rgba(15,23,42,0.06);
+  border-radius:10px;
+  box-shadow: var(--card-shadow-strong);
+  width:220px;
+  z-index:9999;
+  display:none;
+  overflow:hidden;
+}
+
+/* -------------------- Right Panel: Editor -------------------- */
+.rp-header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.rp-header h2 { font-size:18px; margin:0; font-weight:700; }
+
+/* Add row */
+.rp-add-exercise-row {
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+
+/* Exercises list container */
+.rp-exercises-list {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  overflow:auto;
+  padding-bottom: 12px;
+}
+
+/* Exercise card */
+.exercise-card, .header-card {
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid rgba(15,23,42,0.04);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  display:block;
+}
+
+/* lifted state for ghost / drag */
+.exercise-card.dragging, .draggable-exercise.is-dragging {
+  opacity:0.5;
+  transform: scale(0.995);
+  box-shadow: var(--card-shadow-strong);
+}
+
+/* card header */
+.exercise-card-header, .header-card-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 14px;
+  gap:12px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+
+/* title wrap: drag-handle + name area */
+.exercise-title-wrap { display:flex; align-items:center; gap:10px; }
+
+/* drag handle */
+.drag-handle {
+  cursor: grab;
+  padding:6px 8px;
+  border-radius:8px;
+  user-select:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:16px;
+  color: rgba(17,24,39,0.6);
+  transition: transform .08s ease, opacity .12s ease;
+}
+.drag-handle:hover { transform: scale(1.05); opacity: 0.95; }
+.drag-handle:active { cursor: grabbing; transform: scale(0.98); }
+
+/* name inputs */
+.rp-exercise-name, .rp-exercise-search, .rp-input, .rp-exercise-select {
+  border: 1px solid rgba(15,23,42,0.06);
+  padding:8px 10px;
+  border-radius:8px;
+  background: #fff;
+  font-size:13px;
+}
+
+/* toggle button */
+.rp-btn-toggle {
+  width:36px; height:36px; border-radius:8px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border: 1px solid rgba(15,23,42,0.04);
+  background: transparent;
+}
+
+/* card content */
+.exercise-card-content { padding:12px 14px; }
+
+/* sets wrapper */
+.rp-sets-wrapper { padding-top:8px; gap:8px; display:block; }
+.rp-set-row { display:grid; grid-template-columns: 40px 100px 80px 80px 80px 1fr 40px; gap:8px; align-items:center; padding:6px 0; }
+
+/* set header */
+.rp-set-header { display:grid; grid-template-columns: 40px 100px 80px 80px 80px 1fr 40px; gap:8px; padding-bottom:10px; font-weight:600; color: #374151; }
+
+/* small controls */
+.rp-btn-duplicate { background: var(--accent); color:#fff; border-radius:10px; padding:8px 10px; }
+
+/* subtle meta row */
+.rp-meta-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px; color:var(--muted); }
+
+/* header children wrapper (collapsible) */
+.header-children {
+  overflow: hidden;
+  max-height: 9999px;
+  transition: max-height 220ms ease;
+  padding-left: 12px;
+  margin-top: 10px;
+  margin-bottom: 6px;
+}
+
+/* header add button (subtle style) */
+.rp-btn-header-add {
+  background: #fbfdff;
+  border: 1px dashed rgba(14, 116, 255, 0.18);
+  color: #234a7a;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+/* remove button style */
+.rp-btn.rp-btn-danger {
+  background: var(--danger);
+  color: white;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+/* placeholder & ghost styling for DnD */
+.drag-ghost {
+  opacity: 0.95;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(17,24,39,0.12);
+  transition: none !important;
+  pointer-events: none;
+}
+.drag-placeholder {
+  border: 2px dashed rgba(3,102,214,0.18);
+  background: rgba(3,102,214,0.04);
+  border-radius: 10px;
+  margin: 6px 0;
+  transition: all 120ms ease;
+  min-height: 42px;
+}
+
+/* responsive tweaks */
+@media (max-width: 900px) {
+  #topAppContainer { flex-direction: column; padding: 14px; gap: 12px; }
+  #leftBox { width: 100%; min-width: unset; order: 2; }
+  #rightBox { order: 1; min-height: 55vh; padding: 16px; }
+  .rp-set-row { grid-template-columns: 32px 80px 70px 70px 60px 1fr 40px; }
+}
+
+/* small utilities */
+.hide { display:none; }
+.remove { background: var(--danger); color: white; border-radius:6px; width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; }
+
+/* subtle focus states for accessibility */
+input:focus, select:focus, button:focus {
+  outline: 3px solid rgba(3,102,214,0.12);
+  outline-offset: 2px;
+}
+
+/* final polish — smoother card transitions */
+.exercise-card, .header-card {
+  will-change: transform, opacity;
+}
+
+/* ensure consistent link/button text sizes */
+button, .rp-btn, .file-item { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; }
+
+.header-children:empty {
+  min-height: 48px;
+  border: 2px dashed rgba(56,189,248,0.35);
+  border-radius: 8px;
+  margin: 8px 12px;
+}
+.header-children:empty::after {
+  content: "Drop exercise here";
+  color: #64748b;
+  font-size: 12px;
+  display: block;
+  text-align: center;
+  padding: 10px;
+}
+
+/* =========================================
+   Bottom App – Workout Log (Style-Aligned)
+   ========================================= */
+
+#bottomAppContainer {
+  margin-top: 20px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
+  border: 1px solid var(--border);
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1400px;
+  margin: 12px auto 0;
+}
+
+/* Header / navigation */
+.log-header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(15,23,42,0.04);
+}
+
+.log-header strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Header buttons — reuse primary style */
+.log-header button {
+  font-family: inherit;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  transition: transform .08s ease, box-shadow .12s ease, background .12s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-header button:hover {
+  transform: translateY(-1px);
+}
+
+/* Controls */
+.log-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Body container — match editor panels */
+.log-body {
+  background: var(--panel);
+  border: 1px solid rgba(15,23,42,0.04);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Exercise blocks — card style */
+.log-exercise {
+  background: #fff;
+  border: 1px solid rgba(15,23,42,0.04);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Exercise header */
+.log-exercise-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+
+/* Set rows */
+.log-set-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Inputs — reuse rp-input feel */
+.log-set-row input {
+  width: 70px;
+  border: 1px solid rgba(15,23,42,0.06);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+  background: #fff;
+}
+
+/* Buttons — unified look */
+.log-btn {
+  background: transparent;
+  border: 1px solid rgba(15,23,42,0.08);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .12s ease, transform .08s ease;
+}
+
+.log-btn:hover {
+  background: rgba(15,23,42,0.04);
+  transform: translateY(-1px);
+}
+
+.log-btn-danger {
+  color: var(--danger);
+  border-color: rgba(220,38,38,0.3);
+}
+
+.log-btn-danger:hover {
+  background: rgba(220,38,38,0.08);
+}
+
+/* =========================================
+   Bottom App – Workout Log (extra polish)
+   ========================================= */
+
+.log-shell-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+
+.log-shell-title{
+  display:flex;
+  align-items:baseline;
+  gap:12px;
+}
+.log-shell-title h3{
+  margin:0;
+  font-size:16px;
+  font-weight:700;
+}
+.log-save-state{
+  font-size:12px;
+  color: var(--muted);
+  padding: 4px 8px;
+  border: 1px solid rgba(15,23,42,0.06);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.log-header{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.log-header-spacer{ flex: 1; }
+
+.log-controls{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.log-select{
+  min-width: 220px;
+}
+
+.log-body{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.log-empty{
+  padding: 18px;
+  border: 1px dashed rgba(15,23,42,0.10);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.6);
+}
+.log-empty-hint{
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.log-workout-title h4{
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.log-exercise-card{
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid rgba(15,23,42,0.04);
+  box-shadow: var(--card-shadow);
+  overflow:hidden;
+}
+
+.log-exercise-top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+.log-exercise-name{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.log-exercise-sub{
+  color: var(--muted);
+  font-size: 12px;
+}
+.log-exercise-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center;
+}
+
+.log-sets{
+  padding: 12px 14px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.log-set-row{
+  display:grid;
+  grid-template-columns: 36px 110px 110px 110px 1fr 44px;
+  gap:8px;
+  align-items:center;
+}
+.log-set-head{
+  font-weight: 600;
+  color: #374151;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(15,23,42,0.03);
+}
+.log-cell-muted{ color: var(--muted); font-size: 13px; }
+
+@media (max-width: 900px){
+  .log-set-row{
+    grid-template-columns: 30px 90px 90px 90px 1fr 44px;
+  }
+}
+
+/* Undo toast */
+.log-toast{
+  position: sticky;
+  bottom: 10px;
+  margin-top: 10px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15,23,42,0.92);
+  color: white;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+  z-index: 10;
+}
+
+.log-toast .msg{
+  font-size: 13px;
+  opacity: 0.95;
+}
+
+.log-toast .actions{
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+
+.log-toast .undo{
+  background: rgba(255,255,255,0.14);
+  border: 1px solid rgba(255,255,255,0.18);
+  color: white;
+  border-radius: 10px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.log-toast .undo:hover{
+  background: rgba(255,255,255,0.20);
+}
+
+.log-section-header{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-top: 6px;
+  margin-bottom: 2px;
+  color: #374151;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.log-section-header::before,
+.log-section-header::after{
+  content:"";
+  flex:1;
+  height:1px;
+  background: rgba(15,23,42,0.08);
+}
+
+.log-section-header span{
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15,23,42,0.04);
+  border: 1px solid rgba(15,23,42,0.06);
+}
+
+.log-workout-title{
+  padding: 2px 2px 8px;
+}
+.log-workout-title h4{
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+
+
+================================================================================
+# File: style\theme.css
+================================================================================
+/* ======================================================
+   DARK THEME (READABILITY FIRST)
+   Safe overlay – NO layout changes
+   ====================================================== */
+
+:root {
+  /* Backgrounds */
+  --bg: #0b0f14;
+  --panel: #121821;
+  --muted-bg: #0f141b;
+
+  /* Text */
+  --text: #e6e9ef;
+  --muted: #a0a8b3;
+
+  /* Accent */
+  --accent: #4da3ff;
+  --accent-2: #7ab8ff;
+
+  /* Borders & shadows */
+  --border: rgba(255,255,255,0.08);
+  --card-shadow: 0 8px 28px rgba(0,0,0,0.6);
+  --card-shadow-strong: 0 16px 48px rgba(0,0,0,0.75);
+
+  --danger: #ef4444;
+  --success: #22c55e;
+}
+
+/* ---------- Base ---------- */
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ---------- Panels ---------- */
+#leftBox,
+#rightBox {
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+/* Explorer header */
+#explorerHeader {
+  background: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.03),
+    rgba(255,255,255,0.01)
+  );
+}
+
+/* ---------- Explorer ---------- */
+.file-item {
+  color: var(--text);
+}
+.file-item:hover {
+  background: rgba(77,163,255,0.12);
+}
+.file-item.active {
+  background: rgba(77,163,255,0.2);
+}
+
+/* Path bar */
+#explorerNav {
+  background: var(--muted-bg);
+}
+#currentPath {
+  color: var(--muted);
+}
+
+/* ---------- Cards ---------- */
+.exercise-card,
+.header-card {
+  background: #151c27;
+  border: 1px solid var(--border);
+}
+
+.exercise-card-header,
+.header-card-header {
+  background: rgba(255,255,255,0.02);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Header children indentation */
+.header-children {
+  border-left: 2px solid rgba(255,255,255,0.04);
+}
+
+/* ---------- Text hierarchy ---------- */
+.rp-header h2 {
+  color: #f1f5f9;
+}
+
+.rp-set-header {
+  color: #cbd5e1;
+}
+
+/* ---------- Inputs ---------- */
+input,
+select {
+  background: #0f141b;
+  color: var(--text);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+input::placeholder {
+  color: #94a3b8;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(77,163,255,0.25);
+}
+
+/* ---------- Buttons ---------- */
+.rp-btn,
+button {
+  background: linear-gradient(180deg, #4da3ff, #3b82f6);
+  color: #0b0f14;
+}
+
+.rp-btn:hover {
+  filter: brightness(1.05);
+}
+
+.rp-btn-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px dashed var(--border);
+}
+
+.rp-btn-danger {
+  background: linear-gradient(180deg, #f87171, #ef4444);
+  color: #0b0f14;
+}
+
+/* ---------- Drag & Drop ---------- */
+.drag-placeholder {
+  background: rgba(77,163,255,0.12);
+  border: 2px dashed rgba(77,163,255,0.4);
+}
+
+.drag-ghost {
+  background: #151c27;
+}
+
+/* Empty header drop hint */
+.header-children:empty {
+  min-height: 44px;
+  margin: 8px 12px;
+  border: 2px dashed rgba(255,255,255,0.15);
+  border-radius: 8px;
+}
+
+.header-children:empty::after {
+  content: "Drop exercise here";
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px;
+}
+
+/* ---------- Context menu ---------- */
+#contextMenu {
+  background: #151c27;
+  border: 1px solid var(--border);
+}
+
+/* ---------- Scrollbars (optional but nice) ---------- */
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0f14;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,0.25);
+}
+
+/* =========================================
+   INPUT READABILITY FIX
+   ========================================= */
+
+/* All inputs & selects */
+input,
+select {
+  background-color: #0e141b !important;   /* darker than cards */
+  color: #f1f5f9 !important;              /* near-white text */
+  border: 1px solid rgba(255,255,255,0.16);
+}
+
+/* Numeric inputs (weights / reps / seconds) */
+input[type="number"],
+.rp-weight,
+.rp-reps,
+.rp-seconds,
+.rp-percent {
+  color: #ffffff !important;
+  font-weight: 500;
+}
+
+/* Placeholder text */
+input::placeholder {
+  color: #8b95a7;
+  opacity: 1;
+}
+
+/* Focus state */
+input:focus,
+select:focus {
+  background-color: #0b1117;
+  border-color: #4da3ff;
+  box-shadow: 0 0 0 2px rgba(77,163,255,0.35);
+  outline: none;
+}
+
+/* Disabled inputs (future-proofing) */
+input:disabled {
+  background-color: #0a0f14;
+  color: #6b7280;
+}
+
